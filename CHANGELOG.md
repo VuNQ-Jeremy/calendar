@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0375 — 2026-09-25
+CLAUDE.md: Pipeline facts block and pointer to the mobile-pipeline skill; generic OTA rules move to the skill
+
 ## v0.0374 — 2026-09-04
 fix(practice): the day menu on the sheet no longer opens behind the next date band
 

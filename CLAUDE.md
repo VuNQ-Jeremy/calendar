@@ -1,5 +1,33 @@
 # Project instructions
 
+Pipeline work (any commit headed for `main`, OTA updates, builds, releases,
+rollbacks): use the `mobile-pipeline` skill. The Pipeline facts below override
+its defaults.
+
+## Pipeline facts
+
+- Cloudflare account: `ngqv0712@gmail.com's Account`, id
+  `76079018622e1a5f0da4ba11137f087a` (not pinned in `wrangler.jsonc`)
+- Worker: `calendar`, URL `https://calendar.ngqv0712.workers.dev` (test env:
+  Worker `calendar-test`, D1 `mochi-class-test`)
+- D1 database: `mochi-class`
+- EAS: owner `vu-nguyens-team`, slug `mochi-class`, project id
+  `83251f6c-1fa9-4724-ba61-39a9eb806aab`
+- Android package: `com.mochi.lms`
+- iOS bundle id: none
+- Platforms: android
+- Channels: `preview` (plus `development` for the dev client; no `production`)
+- Runtime policy: manual — `runtimeVersion` in `shared/version.json`
+- Store tracks: none
+- Landing: direct-to-main (see "Git" below)
+- Changelog: `node scripts/changelog.mjs "1-2 line summary"` (stages
+  `CHANGELOG.md` itself)
+- Check commands: `npm run typecheck`, `npm run lint`, `npm run check:i18n`,
+  `npm run format`, `cd mobile && npm test`; plus `cd mobile && npm run
+  test:bundle` when packaging or `app.config.ts` changed. The unit suites
+  (`npm test`, `npm run test:worker`), the e2e suites and Maestro are
+  manual-only — see "End-to-end tests".
+
 ## Spending my money
 
 - **Never trigger a paid API call as part of doing a task unless I asked for
@@ -61,15 +89,12 @@
 
 ## Publishing to the mobile app (OTA)
 
-- **Every push to `main` must end with a published OTA update.** The EAS workflow
-  `mobile/.eas/workflows/publish-preview-update.yml` does this automatically (Expo
-  GitHub App → run `eas update` on push, branch `preview`, environment `preview`).
-  A git push alone does NOT reach phones — only a successful workflow run or a
-  manual `eas update` does.
-- **After pushing, verify the run fired and succeeded:**
-  `cd mobile && npx eas-cli workflow:runs` — the top entry should be your commit
-  with `Status SUCCESS` and `Trigger Type GitHub` (allow a minute or two). A failed
-  or missing run means phones silently keep the old bundle.
+The skill covers the generic part (every push ends with a published OTA, verify
+with `workflow:runs`). What is specific to this repo:
+
+- **The OTA workflow** is `mobile/.eas/workflows/publish-preview-update.yml`
+  (Expo GitHub App → `eas update` on push, branch `preview`, environment
+  `preview`).
 - **Manual fallback** (also the command for ad-hoc publishes):
   `cd mobile && npx eas-cli update --branch preview --platform android --environment preview --message "..."`
   Never drop `--environment preview` — it supplies `EXPO_PUBLIC_API_URL`; without
