@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { env } from 'cloudflare:test';
 import { createRawDb } from '../server/db/internal';
 import { TenantDb, PRIMARY_TENANT_ID } from '../server/db/index';
@@ -127,6 +127,63 @@ describe('practice — tasks fan out to the roster', () => {
     const after = await practiceSvc.getStudentTask(d, forA[0].id);
     expect(after.title).toBe('Only A renamed');
     expect(after.proofType).toBe('photo');
+  });
+
+  it('quick add sends every line in ONE batch, so a multi-line add lands whole or not at all', async () => {
+    const d = db();
+    const { a, b, cls } = await fixture(d);
+    const batch = vi.spyOn(d, 'batch');
+    const made = await practiceSvc.quickAdd(
+      d,
+      {
+        classId: cls.id,
+        date: '2031-03-04',
+        lines: 'Batch line 1\nBatch line 2\nBatch line 3',
+        materialId: null,
+        proofType: 'none',
+        studentId: null,
+      },
+      await someStaffId(d),
+    );
+    expect(batch).toHaveBeenCalledTimes(1);
+    batch.mockRestore();
+    expect(made.map((t) => t.title)).toEqual(['Batch line 1', 'Batch line 2', 'Batch line 3']);
+    const classTasks = await practiceSvc.listTasks(d, cls.id, '2031-03-04', '2031-03-04');
+    expect(classTasks.map((t) => t.title)).toEqual([
+      'Batch line 1',
+      'Batch line 2',
+      'Batch line 3',
+    ]);
+    // Distinct, increasing sort orders: the lines keep the order they were typed in.
+    const orders = classTasks.map((t) => t.sortOrder);
+    expect(new Set(orders).size).toBe(3);
+    expect([...orders].sort((x, y) => x - y)).toEqual(orders);
+    for (const s of [a, b]) {
+      const copies = await practiceSvc.listStudentTasksFor(d, s.id, '2031-03-04', '2031-03-04');
+      expect(copies).toHaveLength(3);
+    }
+  });
+
+  it('a quick add whose batch fails leaves no line behind', async () => {
+    const d = db();
+    const { cls } = await fixture(d);
+    // A material id with no row breaks the FK on every statement; the point is that NOT EVEN
+    // line 1 survives, which line-by-line writes could not promise.
+    await expect(
+      practiceSvc.quickAdd(
+        d,
+        {
+          classId: cls.id,
+          date: '2031-03-05',
+          lines: 'Doomed 1\nDoomed 2',
+          materialId: 'no-such-material',
+          proofType: 'none',
+          studentId: null,
+        },
+        await someStaffId(d),
+      ),
+    ).rejects.toThrow();
+    expect(await practiceSvc.listTasks(d, cls.id, '2031-03-05', '2031-03-05')).toHaveLength(0);
   });
 
   it('update-copy leaves a submitted copy alone', async () => {

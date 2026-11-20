@@ -440,15 +440,19 @@ async function nextSortOrder(db: TenantDb, classId: string, date: string): Promi
 }
 
 /**
- * Create one task. With `studentId` it is a per-student task: one copy, no class row.
- * Otherwise a class row plus one copy per enrolled student (chunked: 12 columns → 8 rows/stmt).
+ * The writes for one task, without running them, plus what to do once they have landed.
+ *
+ * Split out so `quickAdd` can send every line's statements in ONE `db.batch` — D1 runs a batch as
+ * a single transaction, so a multi-line add either lands whole or not at all. Writing line by line
+ * left line 1 saved when a later line failed (seen on calendar-test: a 503 with half a list).
  */
-export async function createTask(
+function planTask(
   db: TenantDb,
   input: PracticeTaskInput,
   staffId: string | null,
-): Promise<PracticeTaskRow | StudentTaskRow> {
-  const created = nowIso();
+  sortOrder: number,
+  roster: string[],
+): { ops: BatchItem<'sqlite'>[]; finish: () => Promise<PracticeTaskRow | StudentTaskRow> } {
   const base = {
     classId: input.classId,
     date: input.date,
@@ -457,19 +461,21 @@ export async function createTask(
     url: input.url ?? null,
     proofType: input.proofType,
   };
-  const sortOrder = await nextSortOrder(db, input.classId, input.date);
-  if (input.studentId) {
-    const id = crypto.randomUUID();
-    await db
-      .insert(practiceStudentTasks)
-      .values({ id, taskId: null, studentId: input.studentId, sortOrder, ...base });
-    recordCreate('practice_task', id, { ...base, studentId: input.studentId });
-    return (await getStudentTask(db, id))!;
-  }
   const id = crypto.randomUUID();
-  const roster = await rosterIds(db, input.classId);
+  if (input.studentId) {
+    const studentId = input.studentId;
+    return {
+      ops: [
+        db.insert(practiceStudentTasks).values({ id, taskId: null, studentId, sortOrder, ...base }),
+      ],
+      finish: async () => {
+        recordCreate('practice_task', id, { ...base, studentId });
+        return (await getStudentTask(db, id))!;
+      },
+    };
+  }
   const ops: BatchItem<'sqlite'>[] = [
-    db.insert(practiceTasks).values({ id, staffId, sortOrder, createdAt: created, ...base }),
+    db.insert(practiceTasks).values({ id, staffId, sortOrder, createdAt: nowIso(), ...base }),
   ];
   for (const part of chunk(roster, rowsPerStatement(12))) {
     ops.push(
@@ -484,34 +490,61 @@ export async function createTask(
       ),
     );
   }
-  await db.batch(ops as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
-  recordCreate('practice_task', id, { ...base, copies: roster.length });
-  return { id, sortOrder, ...base };
+  return {
+    ops,
+    finish: async () => {
+      recordCreate('practice_task', id, { ...base, copies: roster.length });
+      return { id, sortOrder, ...base };
+    },
+  };
 }
 
+/**
+ * Create one task. With `studentId` it is a per-student task: one copy, no class row.
+ * Otherwise a class row plus one copy per enrolled student (chunked: 12 columns → 8 rows/stmt).
+ */
+export async function createTask(
+  db: TenantDb,
+  input: PracticeTaskInput,
+  staffId: string | null,
+): Promise<PracticeTaskRow | StudentTaskRow> {
+  const sortOrder = await nextSortOrder(db, input.classId, input.date);
+  const roster = input.studentId ? [] : await rosterIds(db, input.classId);
+  const plan = planTask(db, input, staffId, sortOrder, roster);
+  await db.batch(plan.ops as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
+  return plan.finish();
+}
+
+/** Several lines at once — all of them land, or none do (one batch, see `planTask`). */
 export async function quickAdd(
   db: TenantDb,
   input: PracticeQuickAddInput,
   staffId: string | null,
 ): Promise<(PracticeTaskRow | StudentTaskRow)[]> {
+  const titles = parseQuickAddLines(input.lines);
+  if (titles.length === 0) return [];
+  const first = await nextSortOrder(db, input.classId, input.date);
+  const roster = input.studentId ? [] : await rosterIds(db, input.classId);
+  const plans = titles.map((title, i) =>
+    planTask(
+      db,
+      {
+        classId: input.classId,
+        date: input.date,
+        title,
+        materialId: input.materialId,
+        url: null,
+        proofType: input.proofType,
+        studentId: input.studentId ?? null,
+      },
+      staffId,
+      first + i,
+      roster,
+    ),
+  );
+  await db.batch(plans.flatMap((p) => p.ops) as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
   const out: (PracticeTaskRow | StudentTaskRow)[] = [];
-  for (const title of parseQuickAddLines(input.lines)) {
-    out.push(
-      await createTask(
-        db,
-        {
-          classId: input.classId,
-          date: input.date,
-          title,
-          materialId: input.materialId,
-          url: null,
-          proofType: input.proofType,
-          studentId: input.studentId ?? null,
-        },
-        staffId,
-      ),
-    );
-  }
+  for (const p of plans) out.push(await p.finish());
   return out;
 }
 

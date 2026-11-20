@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0377 — 2026-11-20
+Practice quick-add saves all lines or none (one D1 batch), so a failed request can no longer leave half a task list
+
 ## v0.0376 — 2026-11-20
 Docs: CLAUDE.md asks for a progress update every 5 minutes on tasks running 10+ minutes.
 
