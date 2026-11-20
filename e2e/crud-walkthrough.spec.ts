@@ -257,6 +257,17 @@ test.describe('CRUD: walkthrough', () => {
       // thing this feature can produce.
       await expect(stepBox(card, STEP.verify)).not.toBeChecked();
 
+      // Hide folds the bubble into a corner pill so whatever sits under it can be clicked (the
+      // 2026-11-20 staging run found it parked over dialog footers); Show brings it back on the
+      // same step.
+      await coach.getByRole('button', { name: 'Hide', exact: true }).click();
+      await expect(coach).toBeHidden();
+      const mini = popup.locator('.tourd-mini');
+      await expect(mini).toContainText('Step 6 of');
+      await mini.getByRole('button', { name: 'Show', exact: true }).click();
+      await expect(coach).toBeVisible();
+      await expect(coach.locator('.tourd-coach__step')).toHaveText(/^Step 6 of \d+$/);
+
       // Stop from the coach bubble — the driver's own exit, and the one part of the overlay that
       // takes pointer events. With it gone the popup is an ordinary /classes window again, which is
       // what makes the cleanup below a plain UI delete rather than a fight with the spotlight.

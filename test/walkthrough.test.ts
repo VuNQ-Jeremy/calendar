@@ -46,6 +46,19 @@ describe('walkthrough story data', () => {
     }
   });
 
+  // `within` scopes a row action to the row that carries that text. It only ever exists to name a
+  // row the story itself created, so it must name a placeholder — never a real class or student.
+  it('row-scoped targets name a WALKTHROUGH row', () => {
+    for (const s of STORIES)
+      for (const st of s.steps)
+        if (
+          (st.kind === 'click' || st.kind === 'submit') &&
+          'button' in st.target &&
+          st.target.within
+        )
+          expect(st.target.within.startsWith(WT_PREFIX), s.id).toBe(true);
+  });
+
   // `caution` means the screen writes real production data — attendance, grades, money. Those
   // stories are read-and-warn only: the driver must never be handed something to press there.
   it('caution stories never carry a mutating driver step', () => {

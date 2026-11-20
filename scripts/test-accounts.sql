@@ -36,6 +36,9 @@ ON CONFLICT(id) DO UPDATE SET status = 'active';
 -- deleted in-test; the accounts have no UI delete path).
 DELETE FROM accounts WHERE email LIKE 'e2e-redeem-%';
 DELETE FROM accounts WHERE email LIKE 'e2e-signup-%';
+-- And the login a /walkthrough setup-invite run redeems (shared/walkthrough.ts tells the person
+-- to use a walkthrough- email for exactly this reason; an account has no UI delete).
+DELETE FROM accounts WHERE email LIKE 'walkthrough-%';
 
 -- Per-account preferences (migration 0043). The cascade off `accounts` above only reaches the
 -- redeemed e2e accounts — dev@mochi.edu's account SURVIVES a reset, so without this a theme set

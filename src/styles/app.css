@@ -4038,13 +4038,35 @@ html[data-vocab-card='tint'] .topic-card__head .topic-card__name {
      header and the Back/Next/Stop row are never the part that scrolls out of reach. */
   max-height: calc(100vh - 36px);
 }
-/* The bubble is the one part of the overlay that swallows clicks, so it moves out of the way when
-   the spotlighted control is down in the bottom band (see `coachAtTop` in tour-driver.tsx). */
+/* The bubble is the one part of the overlay that swallows clicks, so it moves out of the way of the
+   spotlighted control and of the open dialog's footer (see `chooseCoachBand` in tour-driver.tsx). */
 .tourd-coach--bottom {
   bottom: 18px;
 }
 .tourd-coach--top {
   top: 18px;
+}
+.tourd-coach[hidden] {
+  display: none;
+}
+/* "Hide" folds the bubble into this pill, parked in a corner that dialogs leave free. */
+.tourd-mini {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  font-size: var(--text-xs, 12px);
+  font-weight: 700;
+  color: var(--text-strong, #1a1a1a);
+  background: var(--surface-card, #fff);
+  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
+  border-left: 3px solid var(--brand, #f79a4e);
+  border-radius: 999px;
+  box-shadow: var(--shadow-lg, 0 14px 34px rgba(110, 71, 44, 0.12));
 }
 
 .tourd-coach__head {

@@ -40,8 +40,12 @@
 
 /** How the driver finds the thing it is pointing at. */
 export type TourTarget =
-  /** A button located by its accessible name, matched exactly. */
-  | { button: string }
+  /**
+   * A button located by its accessible name, matched exactly. `within` narrows the search to the
+   * list row / card whose text contains that string — how a cleanup "Delete" names WHICH row,
+   * since every row on the screen carries a button with the same name.
+   */
+  | { button: string; within?: string }
   /** A `.mochi-field` located by its label text, optionally scoped to a `.m-dialog` with this title. */
   | { field: string; dialog?: string }
   /**
@@ -207,16 +211,31 @@ export const STORIES: TourStory[] = [
         target: { button: 'Save' },
         post: '/people',
       },
-      { kind: 'check', text: 'Back on Classes, WALKTHROUGH 7A now reads 1 student' },
+      { kind: 'goto', text: 'Back to Classes', route: '/classes' },
+      { kind: 'check', text: 'WALKTHROUGH 7A now reads 1 student' },
+      { kind: 'goto', text: 'Cleanup 1 of 2: back to People', route: '/people' },
       {
-        kind: 'submit',
-        text: 'Cleanup 1 of 2: on People, press Delete on WALKTHROUGH An and confirm with Remove',
-        target: { button: 'Remove' },
-        post: '/people',
+        kind: 'click',
+        text: 'Press Delete on the WALKTHROUGH An row',
+        target: { button: 'Delete', within: 'WALKTHROUGH An' },
+        opensDialog: 'Remove student?',
       },
       {
         kind: 'submit',
-        text: 'Cleanup 2 of 2: on Classes, press Delete on the WALKTHROUGH 7A card and confirm with Delete',
+        text: 'Cleanup 1 of 2: confirm with Remove',
+        target: { button: 'Remove' },
+        post: '/people',
+      },
+      { kind: 'goto', text: 'Cleanup 2 of 2: back to Classes', route: '/classes' },
+      {
+        kind: 'click',
+        text: 'Press Delete on the WALKTHROUGH 7A card',
+        target: { button: 'Delete', within: 'WALKTHROUGH 7A' },
+        opensDialog: 'Delete class?',
+      },
+      {
+        kind: 'submit',
+        text: 'Cleanup: confirm with Delete',
         target: { button: 'Delete' },
         post: '/classes',
       },
@@ -268,8 +287,29 @@ export const STORIES: TourStory[] = [
       },
       { kind: 'submit', text: 'Press Save', target: { button: 'Save' }, post: '/config' },
       {
-        kind: 'check',
-        text: 'Cleanup: delete both placeholder rows (Delete, then confirm with Delete). Leave the six seeded assessment types and four seeded criteria alone — real score rows point at them.',
+        kind: 'click',
+        text: 'Cleanup 1 of 2: press Delete on the WALKTHROUGH Effort row. Leave the four seeded criteria and the six seeded assessment types alone — real score rows point at them.',
+        target: { button: 'Delete', within: 'WALKTHROUGH Effort' },
+        opensDialog: 'Delete criterion?',
+      },
+      {
+        kind: 'submit',
+        text: 'Cleanup: confirm with Delete',
+        target: { button: 'Delete' },
+        post: '/config',
+      },
+      { kind: 'check', text: 'Close this modal and open the Assessment types row again' },
+      {
+        kind: 'click',
+        text: 'Cleanup 2 of 2: press Delete on the WALKTHROUGH Quiz row',
+        target: { button: 'Delete', within: 'WALKTHROUGH Quiz' },
+        opensDialog: 'Delete type?',
+      },
+      {
+        kind: 'submit',
+        text: 'Cleanup: confirm with Delete',
+        target: { button: 'Delete' },
+        post: '/config',
       },
     ],
   },
@@ -308,11 +348,19 @@ export const STORIES: TourStory[] = [
       },
       {
         kind: 'check',
-        text: 'Paste the code, press Continue — the name arrives filled and read-only because the code is linked to the person you just created — set a throwaway email and a password, and press the submit button to join. You land on the dashboard.',
+        text: 'Paste the code, press Continue — the name arrives filled and read-only because the code is linked to the person you just created — set a throwaway email starting with "walkthrough-" and a password, and press the submit button to join. You land on the dashboard.',
       },
       {
-        kind: 'check',
-        text: 'Cleanup: back on People → Teachers, press Delete on WALKTHROUGH Invitee and confirm with Remove. The account itself is swept by scripts/test-accounts.sql on the next test-env reset; on production, delete it by hand.',
+        kind: 'click',
+        text: 'Cleanup: back in this window on People → Teachers, press Delete on the WALKTHROUGH Invitee row',
+        target: { button: 'Delete', within: 'WALKTHROUGH Invitee' },
+        opensDialog: 'Remove teacher?',
+      },
+      {
+        kind: 'submit',
+        text: 'Cleanup: confirm with Remove. The login you created survives this (an account has no delete button): scripts/test-accounts.sql sweeps walkthrough-% emails on the next test-env reset — so use an email starting with "walkthrough-" — and on production it has to be deleted by hand.',
+        target: { button: 'Remove' },
+        post: '/people',
       },
     ],
   },
@@ -373,6 +421,10 @@ export const STORIES: TourStory[] = [
         text: 'Set Date to tomorrow. The picker is portalled to the page body and each day button carries its ISO date, so tomorrow is reachable even in next month’s leading cells.',
       },
       {
+        kind: 'check',
+        text: 'Pick a Class too. An event without one has no tab strip at all — the Attendance, Check-in/out, Next session and Materials tabs below only exist on a class session.',
+      },
+      {
         kind: 'submit',
         text: 'Press Add event',
         target: { button: 'Add event' },
@@ -399,14 +451,16 @@ export const STORIES: TourStory[] = [
     journey: 'daily',
     title: 'Run the check-in kiosk for a session',
     tag: 'caution',
-    route: '/checkin',
+    // Not /checkin: that path is a JSON resource route (it answers `missing params` to a browser).
+    // The kiosk is an overlay opened from a session's Check-in/out tab or from the dashboard.
+    route: '/calendar',
     account: 'staff',
     specs: ['crud-kiosk.spec.ts', 'crud-checkin-special.spec.ts'],
     steps: [
-      { kind: 'goto', text: 'Open the kiosk screen', route: '/checkin' },
+      { kind: 'goto', text: 'Open Calendar', route: '/calendar' },
       {
         kind: 'check',
-        text: 'CAUTION — this writes real attendance. Open a real upcoming session from the calendar, go to its Check-in/out tab, and press "Open check-in kiosk".',
+        text: 'CAUTION — this writes real attendance. Open a real class session for today, go to its Check-in/out tab, and press "Open check-in kiosk" (the dashboard has the same button). A student board only has squares to tap once "This session’s check-in" lists an item with an activity picked.',
       },
       {
         kind: 'check',
@@ -612,14 +666,17 @@ export const STORIES: TourStory[] = [
         kind: 'check',
         text: 'Open the deck by clicking its TITLE (the card centre is occupied by the staff action buttons), then press Add word three times, filling Word and Meaning (Vietnamese)',
       },
-      { kind: 'check', text: 'Attach the deck to a curriculum week' },
+      {
+        kind: 'check',
+        text: 'Back on Vocabulary, WALKTHROUGH animals sits under "Not in a book" in the rail. Decks join a curriculum as numbered units (New curriculum, then Import → Into curriculum); there is no per-week attach.',
+      },
       {
         kind: 'check',
         text: 'Give one word a picture from the Openverse strip — searching and "Show different pictures" are free. **AI image generation bills a real Workers AI account per image. Do not press it.**',
       },
       {
         kind: 'check',
-        text: 'Cleanup: detach the deck from the curriculum week, then delete WALKTHROUGH animals from the topics grid (Delete, then confirm)',
+        text: 'Cleanup: delete WALKTHROUGH animals from the topics grid (Delete, then confirm)',
       },
     ],
   },
@@ -683,7 +740,7 @@ export const STORIES: TourStory[] = [
       },
       {
         kind: 'check',
-        text: 'Cleanup: press Back to draft, delete the test (Delete, then Delete), then delete WALKTHROUGH question one from the question bank',
+        text: 'Cleanup: press Back to draft (refused once a student has submitted — after stu-test skip it), delete the test (Delete, then Delete — its results go with it), then delete WALKTHROUGH question one from the question bank',
       },
     ],
   },
@@ -716,12 +773,12 @@ export const STORIES: TourStory[] = [
       { kind: 'submit', text: 'Press Save', target: { button: 'Save' }, post: '/materials' },
       {
         kind: 'check',
-        text: 'The library is CRUD-only: attaching happens elsewhere. Open a class and use its Add material, then do the same on an event dialog’s Materials tab.',
+        text: 'The library is CRUD-only: attaching happens elsewhere. Open a class card and add it from the class’s material search; every session of that class then lists it too. To attach to one session only, use the Material search on the event dialog’s Details tab.',
       },
       { kind: 'check', text: 'The card’s Download link (or Open link, for a URL material) works' },
       {
         kind: 'check',
-        text: 'Cleanup: detach it from the class and the event, then delete it from Materials — materials delete has no confirm, and deleting also removes the R2 object',
+        text: 'Cleanup: detach it from the class (and the session, if you attached one), then delete it from Materials — materials delete has no confirm, and deleting also removes the R2 object',
       },
     ],
   },
@@ -885,7 +942,7 @@ export const STORIES: TourStory[] = [
       {
         kind: 'submit',
         text: 'Cleanup: press Delete on the card — feedback delete has no confirm',
-        target: { button: 'Delete' },
+        target: { button: 'Delete', within: 'WALKTHROUGH ignore me' },
         post: '/feedback',
       },
     ],
@@ -946,18 +1003,23 @@ export const STORIES: TourStory[] = [
   {
     id: 'stu-dash',
     journey: 'student',
-    title: 'The student dashboard',
+    title: 'The student home screen',
     tag: 'read',
-    route: '/dashboard',
+    // A student has no /dashboard (it is requireStaff): Vocabulary is their home, and the
+    // sign-in lands them there.
+    route: '/vocabulary',
     account: 'student',
     specs: [],
     steps: [
       {
         kind: 'goto',
-        text: 'Sign in as the test student (vunq@mochi.edu) and open the dashboard',
-        route: '/dashboard',
+        text: 'Sign in as the test student (vunq@mochi.edu) — you land on Vocabulary, a student’s home',
+        route: '/vocabulary',
       },
-      { kind: 'check', text: 'Today’s sessions, the review streak and pending work all render' },
+      {
+        kind: 'check',
+        text: 'The top of the page shows the student’s own plant (growth today, this month, in total), the "Join a battle" code box, and the decks — with Review now on any that have words due',
+      },
       {
         kind: 'check',
         text: 'No staff navigation is visible: the rail offers only the learning section — Vocabulary, Garden, My tests, My schedule',
@@ -978,7 +1040,10 @@ export const STORIES: TourStory[] = [
         text: 'Open Vocabulary as the test student (the old /flashcards URL 301-redirects here)',
         route: '/vocabulary',
       },
-      { kind: 'check', text: 'Open the current week’s deck, or one the grid marks Review now' },
+      {
+        kind: 'check',
+        text: 'Open the current week’s deck, or one the grid marks Review now. On calendar-test the only seeded deck the student sees is empty — as staff, make a WALKTHROUGH deck with a word or two first, and delete it afterwards.',
+      },
       { kind: 'check', text: 'Press Flip cards, answer a short round with "I know it", then Exit' },
       {
         kind: 'check',
@@ -991,16 +1056,21 @@ export const STORIES: TourStory[] = [
     journey: 'student',
     title: 'Play a vocabulary face-off',
     tag: 'write',
-    route: '/game-rooms',
+    // Not /game-rooms: that path is an action-only resource route (a GET answers 400). Battles
+    // start from a deck, and the code box to join one sits on Vocabulary.
+    route: '/vocabulary',
     account: 'student',
     specs: ['pvp.spec.ts'],
     steps: [
-      { kind: 'goto', text: 'Open the game rooms screen', route: '/game-rooms' },
+      { kind: 'goto', text: 'Open Vocabulary', route: '/vocabulary' },
       {
         kind: 'check',
-        text: 'From a deck press Battle → Room with friends → Create room, and copy the room code',
+        text: 'Open a deck that has words, press Battle → Room with friends → Create room, and copy the four-letter room code',
       },
-      { kind: 'check', text: 'Join from a second browser with that code, then press Start' },
+      {
+        kind: 'check',
+        text: 'In a second browser, signed in as anyone else, type the code into "Join a battle" on Vocabulary and press Join; then the host presses Start',
+      },
       {
         kind: 'check',
         text: 'Play through to a result. The room and its result rows belong to the test student and have no delete affordance, so there is nothing to clean up.',
@@ -1060,17 +1130,24 @@ export const STORIES: TourStory[] = [
   {
     id: 'stu-rank',
     journey: 'student',
-    title: 'The student’s view of the rankings',
+    title: 'Rankings stay a staff page',
     tag: 'read',
     route: '/rankings',
     account: 'student',
     specs: ['crud-rankings.spec.ts'],
     steps: [
-      { kind: 'goto', text: 'Open Rankings as the test student', route: '/rankings' },
-      { kind: 'check', text: 'The board is scoped to the classes this student is actually in' },
+      {
+        kind: 'goto',
+        text: 'As the test student, type /rankings into the address bar',
+        route: '/rankings',
+      },
       {
         kind: 'check',
-        text: 'None of the staff controls are reachable — no class management, no weight editing',
+        text: 'You are sent to Vocabulary — the leaderboard is staff-only (requireStaff), and the student rail has no Rankings entry',
+      },
+      {
+        kind: 'check',
+        text: 'Same for /dashboard: it is staff-only too, so the student lands back on Vocabulary rather than on an error page',
       },
     ],
   },
@@ -1088,12 +1165,12 @@ export const STORIES: TourStory[] = [
       { kind: 'goto', text: 'Open My children', route: '/children' },
       {
         kind: 'check',
-        text: 'There is no seeded parent login. Mint one: as staff, People → Add student with a parent name filled in (or Add parent on the Parents tab), take the parent code out of "Invite codes ready", and redeem it on the sign-in screen via "I have an invite code". Then turn the portal on in Config — both the nav row and the /children path are gated on that toggle. Memory: four-role-test-accounts.',
+        text: 'On calendar-test sign in as the seeded parent mina.park@mochi.edu (mochi123), Leo Park’s mother. On production, mint one: as staff, People → Add student with a parent name filled in (or Add parent on the Parents tab), take the parent code out of "Invite codes ready", and redeem it via "I have an invite code". Then, as staff, turn on Config → Parent access — both the nav row and the /children path are gated on that toggle. Turn it back off afterwards if it was off.',
       },
       { kind: 'check', text: 'The Children overview lists each child with an Open link' },
       {
         kind: 'check',
-        text: 'A child’s month view carries attendance, scores, remarks, the garden and tuition, with Report card and Fee slip buttons',
+        text: 'A child’s month view shows Monthly documents (Report card, Fee slip) and the month’s Attendance; scores, remarks and the garden are inside the Report card, the amounts inside the Fee slip',
       },
       {
         kind: 'check',

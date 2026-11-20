@@ -36,6 +36,40 @@ const TICK_MS = 300;
 /** Breathing room, in px, between the target's own box and the spotlight ring / scrim hole. */
 const PAD = 6;
 
+/** How many times `fill` writes before handing the values to the user, and the pause between. */
+const FILL_ATTEMPTS = 4;
+const FILL_RETRY_MS = 300;
+
+/** Gap between the coach bubble and the viewport edge, matching `.tourd-coach--top/--bottom`. */
+const COACH_EDGE = 18;
+
+type Band = { top: number; bottom: number };
+
+/**
+ * Which edge the coach bubble sits on. Pure, so it is unit-tested (test/tour-coach.test.ts).
+ *
+ * The bubble is the one part of the overlay that takes clicks, so it must not rest on what the
+ * user has to press. Two things matter, in this order: the spotlit control (`target`), and the
+ * footer of the topmost open dialog (`foot`) — that is where Save / Add event / Publish live, and a
+ * bubble parked over it blocked seven stories on a 900px-tall window (2026-11-20 staging run) even
+ * though no step was pointing at the footer. Each band is scored by how much it overlaps those,
+ * the target weighted far above the footer; ties keep the bubble at the bottom.
+ */
+export function chooseCoachBand(opts: {
+  vh: number;
+  coachH: number;
+  target: Band | null;
+  foot: Band | null;
+}): 'top' | 'bottom' {
+  const { vh, coachH, target, foot } = opts;
+  const bottomBand: Band = { top: vh - COACH_EDGE - coachH, bottom: vh - COACH_EDGE };
+  const topBand: Band = { top: COACH_EDGE, bottom: COACH_EDGE + coachH };
+  const overlap = (a: Band, b: Band | null) =>
+    b ? Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) : 0;
+  const score = (band: Band) => overlap(band, target) * 10 + overlap(band, foot);
+  return score(topBand) < score(bottomBand) ? 'top' : 'bottom';
+}
+
 // ---------------------------------------------------------------------------------------------
 // Target resolution
 // ---------------------------------------------------------------------------------------------
@@ -82,6 +116,18 @@ function innermost(els: HTMLElement[]): HTMLElement[] {
   return els.filter((a) => !els.some((b) => b !== a && a.contains(b)));
 }
 
+/** The list rows / cards a `within` scope can name — every list shape the catalogue points into. */
+const ROW_SELECTOR = '.lrow, .mochi-card, .kcard, [data-testid="pr-row"], tr';
+
+/** The innermost rows under `root` whose text contains `needle`. */
+function rowsContaining(root: Document | HTMLElement, needle: string): HTMLElement[] {
+  return innermost(
+    [...root.querySelectorAll<HTMLElement>(ROW_SELECTOR)].filter((r) =>
+      (r.textContent ?? '').includes(needle),
+    ),
+  );
+}
+
 function matchByName(root: Document | HTMLElement, name: string): HTMLElement[] {
   const els = [...root.querySelectorAll<HTMLElement>('button, [role="button"], a')];
   // Exact match on the trimmed text, mirroring Playwright's `getByRole(..., { exact: true })`
@@ -106,12 +152,21 @@ function matchByName(root: Document | HTMLElement, name: string): HTMLElement[] 
  *  3. Whatever set survives, take the innermost matches (see `innermost`).
  *  4. If more than one still stands, report `ambiguous`. Never pick arbitrarily.
  */
-function resolveButton(name: string): Resolution {
+function resolveButton(name: string, within?: string): Resolution {
   const dialogs = openDialogs();
   const top = dialogs.length > 0 ? dialogs[dialogs.length - 1]! : null;
 
-  let hits = top ? matchByName(top, name) : [];
-  if (hits.length === 0) hits = matchByName(document, name);
+  let hits: HTMLElement[];
+  if (within) {
+    // A row action ("Delete" on one list item): search only inside the row or card that carries
+    // the `within` text, preferring rows inside the topmost dialog (the config modals are lists).
+    const inTop = top ? rowsContaining(top, within) : [];
+    const rows = inTop.length > 0 ? inTop : rowsContaining(document, within);
+    hits = innermost(rows.flatMap((r) => matchByName(r, name)));
+  } else {
+    hits = top ? matchByName(top, name) : [];
+    if (hits.length === 0) hits = matchByName(document, name);
+  }
 
   if (hits.length === 0) return { kind: 'missing' };
   if (hits.length > 1) return { kind: 'ambiguous', count: hits.length };
@@ -201,7 +256,7 @@ function resolveField(fieldLabel: string, dialogTitle?: string): Resolution {
 
 /** Resolve whichever target shape the step carries. */
 function resolveTarget(target: TourTarget): Resolution {
-  if ('button' in target) return resolveButton(target.button);
+  if ('button' in target) return resolveButton(target.button, target.within);
   if ('field' in target) return resolveField(target.field, target.dialog);
   const el = document.querySelector<HTMLElement>(target.css);
   return el ? { kind: 'found', el } : { kind: 'missing' };
@@ -377,6 +432,11 @@ export function TourDriver() {
 
   const [active, setActive] = useState<Active | null>(null);
   const [rect, setRect] = useState<Measured | null>(null);
+  /** The topmost open dialog's footer, in viewport coordinates — see `chooseCoachBand`. */
+  const [footBand, setFootBand] = useState<Band | null>(null);
+  /** The user folded the bubble down to a small pill to get at something underneath it. */
+  const [collapsed, setCollapsed] = useState(false);
+  const coachRef = useRef<HTMLDivElement | null>(null);
   const [status, setStatus] = useState<Resolution['kind'] | 'none'>('none');
   const [ambiguousCount, setAmbiguousCount] = useState(0);
   const [fill, setFill] = useState<FillState>({ status: 'idle' });
@@ -534,6 +594,8 @@ export function TourDriver() {
     setRect(null);
     setStatus('none');
     setSubmitError(null);
+    // A new step brings new instructions; a bubble hidden for the last one comes back for this one.
+    setCollapsed(false);
     sawSubmitRef.current = false;
     submitFetcherDataRef.current = undefined;
   }, [stepKey, cancelVerify]);
@@ -662,6 +724,17 @@ export function TourDriver() {
         }
       }
 
+      const dialogs = openDialogs();
+      const foot = dialogs[dialogs.length - 1]?.querySelector('.m-dialog__foot');
+      const fr = foot?.getBoundingClientRect();
+      setFootBand((prev) =>
+        !fr
+          ? null
+          : prev && prev.top === fr.top && prev.bottom === fr.bottom
+            ? prev
+            : { top: fr.top, bottom: fr.bottom },
+      );
+
       // `click` steps that open a dialog tick themselves the moment that dialog appears — that is
       // the one consequence of the user's click we can observe without touching their click.
       if (s.kind === 'click' && s.opensDialog && dialogByTitle(s.opensDialog)) {
@@ -674,7 +747,7 @@ export function TourDriver() {
       }
     }
 
-    function doFill(fs: Extract<TourStep, { kind: 'fill' }>) {
+    function doFill(fs: Extract<TourStep, { kind: 'fill' }>, attempt = 1) {
       cancelVerify();
       const written: { el: HTMLInputElement | HTMLTextAreaElement; value: string }[] = [];
       for (const f of fs.fields) {
@@ -701,6 +774,11 @@ export function TourDriver() {
           if (stuck) {
             setFill({ status: 'filled' });
             tick(stepKey, a.storyId, a.stepIdx);
+          } else if (attempt < FILL_ATTEMPTS) {
+            // A dialog nested in another (the config rows' Add type / Add criterion / Add activity)
+            // resets its draft once more after it first appears, wiping a value written on the
+            // first frame. Writing again a moment later sticks; only give up after a few tries.
+            verifyTimer.current = setTimeout(() => doFill(fs, attempt + 1), FILL_RETRY_MS);
           } else {
             setFill({ status: 'manual', values: fs.fields });
           }
@@ -785,10 +863,16 @@ export function TourDriver() {
       }
     : null;
 
-  // The bubble sits in the bottom band unless the target is down there, in which case it moves to
-  // the top. The bubble is the ONE part of this overlay that takes pointer events, so it must never
-  // come to rest on top of the control the user is being asked to press.
-  const coachAtTop = hole != null && hole.bottom > (rect ? rect.vh : 0) - 220;
+  // The bubble is the ONE part of this overlay that takes pointer events, so it must never come to
+  // rest on the control the user is asked to press, nor on the open dialog's Save row.
+  const coachAtTop =
+    typeof window !== 'undefined' &&
+    chooseCoachBand({
+      vh: window.innerHeight,
+      coachH: coachRef.current?.offsetHeight ?? 220,
+      target: hole ? { top: hole.top, bottom: hole.bottom } : null,
+      foot: footBand,
+    }) === 'top';
 
   const copy = async (value: string) => {
     try {
@@ -844,7 +928,23 @@ export function TourDriver() {
         </>
       )}
 
+      {collapsed && (
+        <div className="tourd-mini" role="status">
+          <span>
+            Step {active.stepIdx + 1} of {story.steps.length}
+          </span>
+          <button
+            type="button"
+            className="tourd-btn tourd-btn--tiny"
+            onClick={() => setCollapsed(false)}
+          >
+            Show
+          </button>
+        </div>
+      )}
       <div
+        ref={coachRef}
+        hidden={collapsed}
         className={'tourd-coach ' + (coachAtTop ? 'tourd-coach--top' : 'tourd-coach--bottom')}
         role="status"
       >
@@ -878,8 +978,8 @@ export function TourDriver() {
 
         {step.kind === 'submit' && submitError && (
           <div className="tourd-coach__warn">
-            The save reported an error: {submitError}. This step was not auto-ticked — fix it in
-            the open dialog and press the button again, or press Next to tick it by hand anyway.
+            The save reported an error: {submitError}. This step was not auto-ticked — fix it in the
+            open dialog and press the button again, or press Next to tick it by hand anyway.
           </div>
         )}
 
@@ -934,6 +1034,14 @@ export function TourDriver() {
             onClick={() => tick(stepKey, active.storyId, active.stepIdx)}
           >
             Next
+          </button>
+          <button
+            type="button"
+            className="tourd-btn"
+            title="Fold this panel down to get at what is underneath it"
+            onClick={() => setCollapsed(true)}
+          >
+            Hide
           </button>
           <button type="button" className="tourd-btn" onClick={stop}>
             Stop
