@@ -40,11 +40,13 @@ describe('addDays()', () => {
 });
 
 /**
- * Inputs are built from a local `Date` and read back as local time, so these hold in any
- * timezone — the suite pins none.
+ * Full timestamps print on the school's clock (ICT, UTC+7) whatever zone runs the code — a Worker
+ * is UTC, a browser is wherever the user is — so inputs are UTC instants and the expected clock
+ * is seven hours later. Bare dates stay calendar days.
  */
 describe('fmtStamp()', () => {
-  const at = (h: number, m: number) => new Date(2026, 7, 4, h, m).toISOString(); // Aug 4 2026
+  // h:m on Aug 4 2026 in ICT, as the UTC instant the server stores.
+  const at = (h: number, m: number) => new Date(Date.UTC(2026, 7, 4, h - 7, m)).toISOString();
 
   it('appends a 24-hour clock to a full timestamp', () => {
     expect(fmtStamp(at(15, 54), 'en-US')).toBe('Aug 4, 15:54');
@@ -64,6 +66,11 @@ describe('fmtStamp()', () => {
   // Rows created before the server stamped a clock. Inventing a time for them would be a lie.
   it('shows the day alone for a bare YYYY-MM-DD, on that same day', () => {
     expect(fmtStamp('2026-08-04', 'en-US')).toBe('Aug 4');
+  });
+
+  it('prints the same clock in a UTC runtime as in an ICT browser (no hydration mismatch)', () => {
+    // 17:30 UTC on Aug 4 is 00:30 on Aug 5 in Hanoi — the day rolls over too.
+    expect(fmtStamp('2026-08-04T17:30:00.000Z', 'en-US')).toBe('Aug 5, 00:30');
   });
 
   it('returns unparseable input untouched', () => {

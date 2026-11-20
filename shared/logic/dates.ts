@@ -71,14 +71,25 @@ export function parseISO(s: string): Date {
  * calendar day, where `new Date` would read them as UTC midnight and shift them a day west
  * of Greenwich.
  */
+/** The school runs on Indochina Time (UTC+7, no DST). */
+const ICT_OFFSET_MS = 7 * 60 * 60 * 1000;
+
 export function fmtStamp(value: string, localeStr: string): string {
   const dateOnly = value.length === 10;
   const d = dateOnly ? parseISO(value) : new Date(value);
   if (Number.isNaN(d.getTime())) return value;
-  const day = d.toLocaleDateString(localeStr, { month: 'short', day: 'numeric' });
-  if (dateOnly) return day;
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
+  if (dateOnly) return d.toLocaleDateString(localeStr, { month: 'short', day: 'numeric' });
+  // A full timestamp is an instant; print it on the school's clock (ICT), not the runtime's.
+  // In a Worker the runtime zone is UTC, so the server rendered 7 hours behind the browser and
+  // React threw hydration error #418 on every page that shows one (the feedback board).
+  const ict = new Date(d.getTime() + ICT_OFFSET_MS);
+  const day = ict.toLocaleDateString(localeStr, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  const hh = String(ict.getUTCHours()).padStart(2, '0');
+  const mm = String(ict.getUTCMinutes()).padStart(2, '0');
   return `${day}, ${hh}:${mm}`;
 }
 

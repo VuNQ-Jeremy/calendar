@@ -3,7 +3,7 @@ import { useFetcher, useLoaderData } from 'react-router';
 import { DS } from './ds/index.js';
 import { MIcon } from './icons.jsx';
 import { PageHeader, Empty } from './ui.jsx';
-import { colorOf, iso, addDays, parseISO, TODAY, ICON_TINT } from './lib/core.js';
+import { colorOf, iso, addDays, parseISO, schoolToday, ICON_TINT } from './lib/core.js';
 import { expandEvents, fmtTime, toMin } from './calendar/index.jsx';
 import { EventModal } from './calendar/event-modal.jsx';
 import { KioskModal } from './kiosk/kiosk.jsx';
@@ -140,15 +140,16 @@ function DashboardScreen({ user, onNav }: { user: AppUser; onNav: (route: string
     date: string;
     classId: string;
   } | null>(null);
-  const todays = expandEvents(todayEvents, TODAY, TODAY).sort(
+  const today = schoolToday();
+  const todays = expandEvents(todayEvents, today, today).sort(
     (a, b) => toMin(a.start ?? '00:00') - toMin(b.start ?? '00:00'),
   );
   // Tomorrow onwards — today already has its own card. `?? []` covers a cached payload written
   // by a build that predates this field (route-cache serves it before the refresh lands).
-  const tomorrow = iso(addDays(TODAY, 1));
+  const tomorrow = iso(addDays(today, 1));
   const upcoming = React.useMemo(
     () =>
-      expandEvents(upcomingEvents ?? [], addDays(TODAY, 1), addDays(TODAY, UPCOMING_DAYS)).sort(
+      expandEvents(upcomingEvents ?? [], addDays(today, 1), addDays(today, UPCOMING_DAYS)).sort(
         (a, b) =>
           a.date === b.date
             ? toMin(a.start ?? '00:00') - toMin(b.start ?? '00:00')
@@ -169,7 +170,7 @@ function DashboardScreen({ user, onNav }: { user: AppUser; onNav: (route: string
           day: 'numeric',
           month: 'short',
         });
-  const todayStr = new Date(TODAY).toLocaleDateString(locale(lang), {
+  const todayStr = new Date(today).toLocaleDateString(locale(lang), {
     weekday: 'long',
     month: 'long',
     day: 'numeric',

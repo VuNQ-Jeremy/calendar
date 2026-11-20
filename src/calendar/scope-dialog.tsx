@@ -1,7 +1,7 @@
 import React from 'react';
 import type { FetcherWithComponents } from 'react-router';
 import { DS } from '../ds/index.js';
-import { iso, TODAY } from '../lib/core.js';
+import { iso, schoolToday } from '../lib/core.js';
 import { Modal } from '../ui.jsx';
 import { useLang } from '../lib/i18n.jsx';
 import { eventFormData } from './utils.js';
@@ -152,7 +152,7 @@ export function useEventWrites({
       // it says nothing about the pattern going forward. The other two answers would rewrite
       // history, so don't offer them — detach the one occurrence and leave the series alone. It
       // becomes a standalone event, which is also why deleting it later asks nothing.
-      if (ev.date && ev.date < iso(TODAY)) {
+      if (ev.date && ev.date < iso(schoolToday())) {
         submitMove(req, 'single');
         return;
       }

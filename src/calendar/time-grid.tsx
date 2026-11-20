@@ -1,5 +1,5 @@
 import React from 'react';
-import { colorOf, iso, TODAY } from '../lib/core.js';
+import { colorOf, iso, schoolToday } from '../lib/core.js';
 import { useLang, getCal } from '../lib/i18n.jsx';
 import { expandEvents, toMin, fmtTime, addMin, HOURS, HR_H } from './utils.js';
 import type { EventRow } from '../../server/services/events.js';
@@ -47,7 +47,7 @@ export function TimeGrid({
   const rangeStart = dayList[0];
   const rangeEnd = dayList[dayList.length - 1];
   const all = expandEvents(events, rangeStart, rangeEnd);
-  const today = iso(TODAY);
+  const today = iso(schoolToday());
   const gridTpl = `64px repeat(${dayList.length}, 1fr)`;
   const dayStart = HOURS[0] * 60;
   const [drag, setDrag] = React.useState<DragState | null>(null);

@@ -3,7 +3,7 @@ import { useLoaderData, useFetcher } from 'react-router';
 import { DS } from './ds/index.js';
 import { MIcon } from './icons.jsx';
 import { Modal, MSelect, ColorPicker, PageHeader, Empty } from './ui.jsx';
-import { iso, TODAY, ICON_TINT } from './lib/core.js';
+import { iso, schoolToday, ICON_TINT } from './lib/core.js';
 import { useLang } from './lib/i18n.jsx';
 import { MAT_TYPES } from './lib/mat-types.js';
 import type { ClassLite } from '../server/services/classes.js';
@@ -179,7 +179,7 @@ function MaterialsScreen() {
       url: '',
       fileName: '',
       favorite: false,
-      addedAt: iso(TODAY),
+      addedAt: iso(schoolToday()),
     });
   };
 
@@ -1005,10 +1005,7 @@ function ProfileScreen({
                   type="submit"
                   variant="primary"
                   disabled={
-                    pwStatus.busy ||
-                    (zaloStatus.hasPassword && !curPw) ||
-                    !newPw ||
-                    !confirmPw
+                    pwStatus.busy || (zaloStatus.hasPassword && !curPw) || !newPw || !confirmPw
                   }
                 >
                   {zaloStatus.hasPassword ? t('prof_change_pw') : t('prof_set_pw')}

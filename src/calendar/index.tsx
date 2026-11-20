@@ -3,7 +3,7 @@ import { useLoaderData, useFetcher } from 'react-router';
 import { DS } from '../ds/index.js';
 import { MIcon } from '../icons.jsx';
 import { PageHeader } from '../ui.jsx';
-import { iso, addDays, TODAY } from '../lib/core.js';
+import { iso, addDays, schoolToday } from '../lib/core.js';
 import { useLang, getCal } from '../lib/i18n.jsx';
 import { EventModal } from './event-modal.jsx';
 import { MonthView } from './month-view.jsx';
@@ -49,7 +49,7 @@ function CalendarScreen() {
   const { t, lang } = useLang();
   const { months, monthsShort, dow } = getCal(lang);
   const [view, setView] = React.useState<ViewMode>(theme.defaultView || 'week');
-  const [cursor, setCursor] = React.useState(() => new Date(TODAY));
+  const [cursor, setCursor] = React.useState(() => new Date(schoolToday()));
   const [editor, setEditor] = React.useState<EventDraft | null>(null);
   const [themeOpen, setThemeOpen] = React.useState(false);
 
@@ -76,7 +76,7 @@ function CalendarScreen() {
   const openNew = (date?: string, start?: string) =>
     setEditor({
       title: '',
-      date: date || iso(TODAY),
+      date: date || iso(schoolToday()),
       start: start || '09:00',
       end: addMin(start || '09:00', 60),
       color: 'orange',
@@ -162,7 +162,7 @@ function CalendarScreen() {
         <CIBtn label="Next" variant="solid" size="sm" onClick={() => go(1)}>
           <MIcon name="chevronRight" size={18} />
         </CIBtn>
-        <CBtn variant="secondary" size="sm" onClick={() => setCursor(new Date(TODAY))}>
+        <CBtn variant="secondary" size="sm" onClick={() => setCursor(new Date(schoolToday()))}>
           {t('today')}
         </CBtn>
         <span className="title">{title}</span>

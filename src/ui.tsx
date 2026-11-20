@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
 import { DS } from './ds/index.js';
 import { MIcon } from './icons.jsx';
-import { PALETTE, iso, addDays, TODAY } from './lib/core.js';
+import { PALETTE, iso, addDays, schoolToday } from './lib/core.js';
 import { useLang, getCal } from './lib/i18n.jsx';
 import { startOfWeek, parseISO, toMin, fmtTime } from './calendar/utils.js';
 
@@ -304,7 +304,7 @@ function DatePicker({ label, value, onChange, hint, clearable, required }: DateP
   const { months, monthsShort, dowMon } = getCal(lang);
   const [open, setOpen] = React.useState(false);
   const [pos, setPos] = React.useState<{ top: number; left: number; up: boolean } | null>(null);
-  const [cursor, setCursor] = React.useState<Date>(TODAY);
+  const [cursor, setCursor] = React.useState<Date>(() => schoolToday());
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const menuRef = React.useRef<HTMLDivElement>(null);
 
@@ -326,7 +326,7 @@ function DatePicker({ label, value, onChange, hint, clearable, required }: DateP
 
   const openMenu = () => {
     setPos(place(MENU_W, MENU_H));
-    setCursor(value ? parseISO(value) : TODAY);
+    setCursor(value ? parseISO(value) : schoolToday());
     setOpen(true);
   };
   const close = () => {
@@ -389,7 +389,7 @@ function DatePicker({ label, value, onChange, hint, clearable, required }: DateP
     const gridStart = startOfWeek(first);
     return Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
   }, [open, cursor]);
-  const todayKey = iso(TODAY);
+  const todayKey = iso(schoolToday());
 
   return (
     <div className="mochi-field">
@@ -474,7 +474,7 @@ function DatePicker({ label, value, onChange, hint, clearable, required }: DateP
               })}
             </div>
             <div className="m-datepicker__foot">
-              <button type="button" onClick={() => pick(TODAY)}>
+              <button type="button" onClick={() => pick(schoolToday())}>
                 {t('today')}
               </button>
               {clearable && (

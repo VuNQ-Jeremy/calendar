@@ -1,3 +1,5 @@
+import { ictDateOf } from '../../shared/logic/tests';
+
 export const PALETTE = [
   {
     id: 'violet',
@@ -47,8 +49,17 @@ export const ICON_TINT = (
   return { background: c.soft, color: c.ink };
 };
 
-export const TODAY = new Date();
-TODAY.setHours(0, 0, 0, 0);
+/**
+ * Today in the school's zone (ICT), as a local-midnight Date. A function, not a constant: a
+ * module-level `new Date()` is epoch 0 inside a Worker (the clock is frozen during global
+ * initialisation), so the server rendered "Thursday, January 1" / "January 1970" and React threw
+ * hydration error #418 when the browser rendered the real day. It would also go stale across
+ * midnight in a long-lived isolate or tab. Both sides now compute the same ICT calendar date.
+ */
+export function schoolToday(): Date {
+  const [y, m, d] = ictDateOf(new Date().toISOString()).split('-').map(Number);
+  return new Date(y!, m! - 1, d!);
+}
 
 // Date helpers live in shared/logic/dates.ts so the mobile app uses the identical
 // implementations. Re-exported here — ~20 files import them from this module.

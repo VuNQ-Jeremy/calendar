@@ -1,5 +1,5 @@
 import React from 'react';
-import { colorOf, iso, addDays, TODAY } from '../lib/core.js';
+import { colorOf, iso, addDays, schoolToday } from '../lib/core.js';
 import { useLang, getCal } from '../lib/i18n.jsx';
 import { expandEvents, startOfWeek, toMin, fmtTime } from './utils.js';
 import type { EventRow } from '../../server/services/events.js';
@@ -37,7 +37,7 @@ export function MonthView({ cursor, events, onPick, onCreate, onMove }: MonthVie
   const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
   const rangeEnd = cells[41];
   const all = expandEvents(events, gridStart, rangeEnd);
-  const today = iso(TODAY);
+  const today = iso(schoolToday());
 
   const [drag, setDrag] = React.useState<MonthDrag | null>(null);
 

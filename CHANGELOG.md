@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0379 — 2026-11-20
+Fix the hydration error (#418) on dashboard, calendar and feedback: dates and timestamps now render the same on server and browser
+
 ## v0.0378 — 2026-11-20
 A screen no longer sticks on stale data when two live updates arrive close together (e.g. a test's Results tab after a student submits)
 

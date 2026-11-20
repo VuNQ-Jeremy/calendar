@@ -3,7 +3,7 @@ import { useLoaderData, useFetcher } from 'react-router';
 import { DS } from './ds/index.js';
 import { MIcon } from './icons.jsx';
 import { PageHeader, Empty, Modal, MSelect, MDatePicker, useConfirm } from './ui.jsx';
-import { colorOf, iso, TODAY } from './lib/core.js';
+import { colorOf, iso, schoolToday } from './lib/core.js';
 import { useLang, locale } from './lib/i18n.jsx';
 import { ProgressLineChart, StackedBarChart } from './components/charts.jsx';
 import {
@@ -526,7 +526,7 @@ function AssessmentsScreen() {
   const [monthFilter, setMonthFilter] = React.useState<string | null>(null);
   const [scoreModal, setScoreModal] = React.useState<ScoreDraft | null>(null);
   const [behaviorModal, setBehaviorModal] = React.useState<BehaviorDraft | null>(null);
-  const today = iso(TODAY);
+  const today = iso(schoolToday());
   const currentMonth = today.slice(0, 7);
   const reportMonth = monthFilter ?? currentMonth;
 

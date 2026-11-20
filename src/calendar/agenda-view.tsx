@@ -1,6 +1,6 @@
 import React from 'react';
 import { MIcon } from '../icons.jsx';
-import { colorOf, iso, addDays, TODAY } from '../lib/core.js';
+import { colorOf, iso, addDays, schoolToday } from '../lib/core.js';
 import { useLang, getCal } from '../lib/i18n.jsx';
 import { Empty } from '../ui.jsx';
 import { expandEvents, toMin, fmtTime } from './utils.js';
@@ -15,7 +15,7 @@ interface AgendaViewProps {
 export function AgendaView({ cursor: _cursor, events, onPick }: AgendaViewProps) {
   const { t, lang } = useLang();
   const { dow, monthsShort } = getCal(lang);
-  const start = TODAY;
+  const start = schoolToday();
   const end = addDays(start, 13);
   const all = expandEvents(events, start, end);
   const today = iso(start);
