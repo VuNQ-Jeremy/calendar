@@ -180,7 +180,9 @@ export function ClassesScreen() {
                     ))}
                   </div>
                   <span className="m-muted" style={{ fontSize: 'var(--text-xs)', fontWeight: 700 }}>
-                    {t('cls_students_n', { n: roster.length })}
+                    {roster.length === 1
+                      ? t('cls_students_one')
+                      : t('cls_students_n', { n: roster.length })}
                   </span>
                 </div>
               </div>

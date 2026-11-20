@@ -518,7 +518,9 @@ export function ReportSlipView() {
                               <b style={{ color: c.ink }}>{l.average}</b>
                             </td>
                             <td className="rslip__table-n">
-                              {t('rslip_score_count', { n: l.count })}
+                              {l.count === 1
+                                ? t('rslip_score_count_one')
+                                : t('rslip_score_count', { n: l.count })}
                             </td>
                           </tr>
                         );

@@ -512,7 +512,7 @@ export function QuestionBankScreen() {
                         className="m-muted"
                         style={{ fontSize: 'var(--text-xs)', fontWeight: 700 }}
                       >
-                        {t('qb_used_in', { n: used })}
+                        {used === 1 ? t('qb_used_in_one') : t('qb_used_in', { n: used })}
                       </span>
                     </div>
                   </div>

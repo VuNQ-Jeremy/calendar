@@ -155,8 +155,8 @@ const LIST_SPECS = {
     addLabel: 'cfg_add_criterion',
     nameLabel: 'cfg_criterion_name_ph',
     empty: 'cfg_no_criteria',
-    deleteTitle: 'cfg_delete_q',
-    deleteMsg: 'cfg_delete_msg',
+    deleteTitle: 'cfg_delete_criterion_q',
+    deleteMsg: 'cfg_delete_criterion_msg',
   },
   gradeLevels: {
     create: 'create-level',

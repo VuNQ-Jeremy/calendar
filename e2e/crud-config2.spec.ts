@@ -45,10 +45,10 @@ test.describe('CRUD: config (criteria, billing, weights)', () => {
     await post;
     await expect(row(`${name} v2`).getByText('Inactive')).toBeVisible();
 
-    // The criteria list reuses the assessment-type confirm strings.
+    // Criteria have their own confirm; it used to borrow the assessment-type "Delete type?".
     await row(`${name} v2`).getByRole('button', { name: 'Delete' }).click();
     post = k.posted('/config');
-    await k.confirmDanger('Delete type?').click();
+    await k.confirmDanger('Delete criterion?').click();
     await post;
     await expect(row(`${name} v2`)).toHaveCount(0);
   });

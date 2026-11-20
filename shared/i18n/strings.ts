@@ -137,6 +137,7 @@ const en_strings = {
   rank_breakdown_remark: 'Teacher rating {v}',
   rank_breakdown_checkin: 'Check-in {v}',
   rank_tests_n: '{n} tests',
+  rank_tests_one: '1 test',
   rank_no_data_section: 'No data this month',
   rank_empty_title: 'No students yet',
   rank_empty_sub: 'Add students to a class to see their ranking.',
@@ -228,6 +229,7 @@ const en_strings = {
   rslip_attendance: 'Attendance',
   rslip_scores_by_class: 'Scores by class',
   rslip_score_count: '{n} tests',
+  rslip_score_count_one: '1 test',
   rslip_homework: 'Vocabulary homework',
   rslip_homework_done: '{done}/{total} assignments completed',
   cfg_title: 'System configuration',
@@ -242,6 +244,9 @@ const en_strings = {
   cfg_rename: 'Rename',
   cfg_drag_reorder: 'Drag to reorder',
   cfg_delete_q: 'Delete type?',
+  cfg_delete_criterion_q: 'Delete criterion?',
+  cfg_delete_criterion_msg:
+    '"{name}" will be deleted and will no longer appear on monthly reports.',
   cfg_delete_msg:
     '"{name}" will be deleted. Tests and scores using it keep their data but lose this type label.',
   cfg_no_types: 'No assessment types yet',
@@ -302,6 +307,7 @@ const en_strings = {
   qb_false: 'False',
   qb_essay_hint: 'Graded manually — no answer key.',
   qb_used_in: 'Used in {n} tests',
+  qb_used_in_one: 'Used in 1 test',
   qb_in_use_tip: 'This question is used by a test. Remove it from the test first.',
   qb_locked_msg:
     'Students have already attempted a test with this question, so its type, options and answer cannot change. Duplicate it instead.',
@@ -708,6 +714,7 @@ const en_strings = {
   cls_sub: 'Subjects and rosters',
   cls_new: 'New class',
   cls_students_n: '{n} students',
+  cls_students_one: '1 student',
   cls_view_details: 'View class details',
   cls_delete_q: 'Delete class?',
   cls_delete_msg: '"{name}" and its calendar events will be removed. Students stay in the system.',
@@ -2338,6 +2345,7 @@ export const STRINGS = {
     rank_breakdown_remark: 'GV đánh giá {v}',
     rank_breakdown_checkin: 'Check-in {v}',
     rank_tests_n: '{n} bài kiểm tra',
+    rank_tests_one: '1 bài kiểm tra',
     rank_no_data_section: 'Chưa có dữ liệu tháng này',
     rank_empty_title: 'Chưa có học sinh',
     rank_empty_sub: 'Thêm học sinh vào lớp để xem bảng xếp hạng.',
@@ -2428,6 +2436,7 @@ export const STRINGS = {
     rslip_attendance: 'Chuyên cần',
     rslip_scores_by_class: 'Điểm theo lớp',
     rslip_score_count: '{n} bài kiểm tra',
+    rslip_score_count_one: '1 bài kiểm tra',
     rslip_homework: 'Bài tập từ vựng',
     rslip_homework_done: 'Hoàn thành {done}/{total} bài',
     cfg_title: 'Cấu hình hệ thống',
@@ -2442,6 +2451,8 @@ export const STRINGS = {
     cfg_rename: 'Đổi tên',
     cfg_drag_reorder: 'Kéo để sắp xếp lại',
     cfg_delete_q: 'Xóa loại?',
+    cfg_delete_criterion_q: 'Xóa tiêu chí?',
+    cfg_delete_criterion_msg: '"{name}" sẽ bị xóa và không còn xuất hiện trong báo cáo tháng.',
     cfg_delete_msg:
       '"{name}" sẽ bị xóa. Bài kiểm tra và điểm đang dùng loại này vẫn giữ nguyên dữ liệu nhưng mất nhãn loại.',
     cfg_no_types: 'Chưa có loại bài kiểm tra',
@@ -2502,6 +2513,7 @@ export const STRINGS = {
     qb_false: 'Sai',
     qb_essay_hint: 'Giáo viên chấm tay — không có đáp án mẫu.',
     qb_used_in: 'Dùng trong {n} bài kiểm tra',
+    qb_used_in_one: 'Dùng trong 1 bài kiểm tra',
     qb_in_use_tip: 'Câu hỏi này đang được dùng trong một bài kiểm tra. Hãy gỡ khỏi bài đó trước.',
     qb_locked_msg:
       'Học sinh đã làm bài kiểm tra có câu hỏi này, nên không thể đổi dạng, phương án hay đáp án. Hãy tạo một câu hỏi mới tương tự.',
@@ -2909,6 +2921,7 @@ export const STRINGS = {
     cls_sub: 'Môn học và danh sách',
     cls_new: 'Lớp mới',
     cls_students_n: '{n} học sinh',
+    cls_students_one: '1 học sinh',
     cls_view_details: 'Xem chi tiết lớp',
     cls_delete_q: 'Xóa lớp?',
     cls_delete_msg:

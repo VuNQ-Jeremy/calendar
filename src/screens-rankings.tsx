@@ -366,7 +366,8 @@ export function RankingsScreen() {
     if (s.behavior != null) parts.push(t('rank_breakdown_behavior', { v: s.behavior }));
     if (s.remark != null) parts.push(t('rank_breakdown_remark', { v: s.remark }));
     if (s.checkin != null) parts.push(t('rank_breakdown_checkin', { v: s.checkin }));
-    if (s.testCount > 0) parts.push(t('rank_tests_n', { n: s.testCount }));
+    if (s.testCount > 0)
+      parts.push(s.testCount === 1 ? t('rank_tests_one') : t('rank_tests_n', { n: s.testCount }));
     return parts.join(' · ');
   };
 
