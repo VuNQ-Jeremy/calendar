@@ -11,13 +11,14 @@
  */
 import {
   cacheGet,
-  cacheSet,
+  cacheSetFromRefresh,
   cacheSetQuiet,
   invalidate,
   isStale,
   markFresh,
   markStale,
   markStaleQuiet,
+  staleGeneration,
 } from './cache.js';
 // The canonical domain list lives in shared/live.ts so the browser, the Worker
 // and the Durable Object cannot drift apart. Re-exported below because route
@@ -114,8 +115,10 @@ export async function swrLoad<T>(key: string, serverLoader: () => Promise<T>): P
   if (cached !== undefined) {
     if (isStale(key)) {
       markFresh(key); // claim the refresh so parallel loads don't duplicate it
+      const gen = staleGeneration(key);
       serverLoader().then(
-        (data) => cacheSet(key, data),
+        // Not cacheSet: an invalidation that lands while this is in flight must survive it.
+        (data) => cacheSetFromRefresh(key, data, gen),
         // Failed refresh (offline / 5xx / expired session): restore the flag
         // QUIETLY. markStale() here would notify -> useStaleRouteRefresh
         // revalidates -> refetch -> fail -> notify -> infinite retry loop.

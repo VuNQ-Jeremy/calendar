@@ -1,6 +1,12 @@
 const store = new Map<string, unknown>();
 const staleKeys = new Set<string>();
 const subs = new Map<string, Set<() => void>>();
+/**
+ * Bumped every time a key is flagged stale. A background refresh records the generation it
+ * claimed; if another invalidation lands while it is in flight, the data it brings back predates
+ * that write, so it must not clear the newer stale flag (see `cacheSetFromRefresh`).
+ */
+const staleGen = new Map<string, number>();
 
 function notify(key: string) {
   subs.get(key)?.forEach((cb) => cb());
@@ -46,6 +52,30 @@ export function markFresh(key: string): void {
   staleKeys.delete(key);
 }
 
+/** The key's current stale generation — capture it when claiming a refresh. */
+export function staleGeneration(key: string): number {
+  return staleGen.get(key) ?? 0;
+}
+
+/**
+ * Store the result of a background refresh that was claimed at generation `gen`.
+ *
+ * When nothing was invalidated in the meantime this is plain `cacheSet`. When something WAS
+ * (a live "submit" arriving while the refresh for "start" is still on the wire), the response
+ * predates that write, so it is dropped: the key stays stale and subscribers are told, and the
+ * displayed route refreshes once more. Storing it instead would also risk an old response landing
+ * AFTER a newer one. Before this, the older response cleared the newer stale flag and the screen
+ * sat on outdated data until a reload (seen on a test's Results tab after a student submitted).
+ */
+export function cacheSetFromRefresh(key: string, data: unknown, gen: number): void {
+  if (staleGeneration(key) === gen) {
+    cacheSet(key, data);
+    return;
+  }
+  staleKeys.add(key);
+  notify(key);
+}
+
 /**
  * Flag every cached key starting with any prefix as stale. Unlike invalidate(),
  * the data keeps being served instantly; the next swrLoad (src/lib/route-cache.ts)
@@ -55,7 +85,10 @@ export function markFresh(key: string): void {
  */
 export function markStale(...prefixes: string[]): void {
   for (const key of store.keys()) {
-    if (!staleKeys.has(key) && prefixes.some((p) => key.startsWith(p))) {
+    if (!prefixes.some((p) => key.startsWith(p))) continue;
+    // Bump even when already stale: a refresh claimed earlier must learn it is now out of date.
+    staleGen.set(key, staleGeneration(key) + 1);
+    if (!staleKeys.has(key)) {
       staleKeys.add(key);
       notify(key);
     }
@@ -90,6 +123,7 @@ export function clearCache(): void {
   const keys = [...store.keys()];
   store.clear();
   staleKeys.clear();
+  staleGen.clear();
   keys.forEach(notify);
 }
 

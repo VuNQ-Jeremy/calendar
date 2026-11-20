@@ -84,6 +84,29 @@ describe('swrLoad', () => {
     expect(cacheGet('route:x')).toBe('new');
   });
 
+  // A live "submit" arriving while the refresh for "start" is still on the wire: the older
+  // response must not clear the newer stale flag, or the screen sits on pre-submit data.
+  it('an invalidation during an in-flight refresh survives that refresh', async () => {
+    cacheSet('route:x', 'v0');
+    markStale('route:x');
+    let release!: (v: string) => void;
+    const pending = new Promise<string>((r) => (release = r));
+    await swrLoad('route:x', () => pending); // claims the refresh
+    let notified = 0;
+    subscribe('route:x', () => notified++);
+    markStale('route:x'); // the newer write
+    release('v1-predates-the-write');
+    await tick();
+    expect(isStale('route:x')).toBe(true);
+    expect(cacheGet('route:x')).toBe('v0'); // the outdated response is not stored
+    expect(notified).toBeGreaterThanOrEqual(1);
+    // The next load refreshes again and that one sticks.
+    await swrLoad('route:x', async () => 'v2');
+    await tick();
+    expect(cacheGet('route:x')).toBe('v2');
+    expect(isStale('route:x')).toBe(false);
+  });
+
   it('re-marks stale when the background refresh fails', async () => {
     cacheSet('route:x', 'old');
     markStale('route:x');
