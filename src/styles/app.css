@@ -4068,6 +4068,10 @@ html[data-vocab-card='tint'] .topic-card__head .topic-card__name {
   border-radius: 999px;
   box-shadow: var(--shadow-lg, 0 14px 34px rgba(110, 71, 44, 0.12));
 }
+.tourd-mini--top {
+  top: 16px;
+  bottom: auto;
+}
 
 .tourd-coach__head {
   display: flex;

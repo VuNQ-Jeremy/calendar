@@ -929,7 +929,8 @@ export function TourDriver() {
       )}
 
       {collapsed && (
-        <div className="tourd-mini" role="status">
+        // Same edge as the full bubble would take, so the pill clears a dialog's Save row too.
+        <div className={'tourd-mini' + (coachAtTop ? ' tourd-mini--top' : '')} role="status">
           <span>
             Step {active.stepIdx + 1} of {story.steps.length}
           </span>
