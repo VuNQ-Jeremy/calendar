@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0376 — 2026-11-20
+Docs: CLAUDE.md asks for a progress update every 5 minutes on tasks running 10+ minutes.
+
 ## v0.0375 — 2026-09-25
 CLAUDE.md: Pipeline facts block and pointer to the mobile-pipeline skill; generic OTA rules move to the skill
 

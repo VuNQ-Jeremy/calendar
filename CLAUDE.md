@@ -4,6 +4,12 @@ Pipeline work (any commit headed for `main`, OTA updates, builds, releases,
 rollbacks): use the `mobile-pipeline` skill. The Pipeline facts below override
 its defaults.
 
+## Progress updates
+
+- **On any task that runs 10 minutes or longer, send me a short progress update
+  every 5 minutes.** Say what is done, what is running now, and anything that
+  blocks or changes the plan. Do not go silent until the final report.
+
 ## Pipeline facts
 
 - Cloudflare account: `ngqv0712@gmail.com's Account`, id
