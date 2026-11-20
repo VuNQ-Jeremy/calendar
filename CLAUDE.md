@@ -98,9 +98,13 @@ its defaults.
 The skill covers the generic part (every push ends with a published OTA, verify
 with `workflow:runs`). What is specific to this repo:
 
-- **The OTA workflow** is `mobile/.eas/workflows/publish-preview-update.yml`
-  (Expo GitHub App → `eas update` on push, branch `preview`, environment
-  `preview`).
+- **The OTA publish** is the `publish-ota` job in `.github/workflows/main.yml`
+  (GitHub Actions → `eas update` after `verify` passes, branch `preview`,
+  environment `preview`). It replaced the EAS Workflow on 2026-11-20 because
+  Expo's free CI plan (60 min/month) failed every run from August on. It needs
+  the `EXPO_TOKEN` repo secret; without it the job warns "OTA not published"
+  and you publish by hand. Verify with `gh run list --workflow main.yml`, not
+  `eas workflow:runs`.
 - **Manual fallback** (also the command for ad-hoc publishes):
   `cd mobile && npx eas-cli update --branch preview --platform android --environment preview --message "..."`
   Never drop `--environment preview` — it supplies `EXPO_PUBLIC_API_URL`; without
@@ -116,9 +120,10 @@ with `workflow:runs`). What is specific to this repo:
   value was `3`.) Phones apply the update on the **first** launch after publish:
   `mobile/lib/updates.ts` checks, downloads and reloads inside the splash screen. If
   the connection is too slow for its budgets it falls back to the next launch.
-- **Known wart:** workflow-published bundles stamp `v0.0000` in the in-app version
-  row (EAS's checkout has no git history for the commit count). The `gitSha` in the
-  stamp is still correct; trust the sha, not the number.
+- **Old wart:** bundles published by the retired EAS Workflow stamp `v0.0000` in the
+  in-app version row (its checkout had no git history for the commit count). The
+  GitHub job checks out full history, so new publishes carry the real number. The
+  `gitSha` in the stamp was always correct; trust the sha over the number.
 
 ## End-to-end tests
 

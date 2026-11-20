@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0382 — 2026-11-20
+OTA publishing moves from Expo's CI (free-plan quota exhausted) to a GitHub Actions job; needs an EXPO_TOKEN repo secret
+
 ## v0.0381 — 2026-11-20
 Walkthrough: the coach bubble no longer covers dialog Save buttons (and can be hidden), prefill retries in config dialogs, cleanup steps target their own row, and 9 stale stories are corrected
 

@@ -99,3 +99,51 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # The OTA publish, moved here from mobile/.eas/workflows/publish-preview-update.yml on
+  # 2026-11-20. That EAS Workflow ran on Expo's CI, whose free plan stops at 60 minutes a month,
+  # so from August on it failed within a second on every push and OTAs only shipped when somebody
+  # published by hand. `eas update` itself does not need Expo's CI: run here it costs GitHub
+  # minutes instead. It also fixes the "v0.0000" stamp, because this checkout has full history
+  # for the build number to count.
+  #
+  # Inert until the repo has an EXPO_TOKEN secret (expo.dev → Account settings → Access tokens):
+  # without one the step is skipped, not failed, so pushes stay green in the meantime.
+  publish-ota:
+    needs: verify
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+        if: env.EXPO_TOKEN != ''
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        if: env.EXPO_TOKEN != ''
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+
+      - name: Install dependencies
+        if: env.EXPO_TOKEN != ''
+        run: npm ci && npm ci --prefix mobile
+
+      # `--environment preview` is load-bearing: it supplies EXPO_PUBLIC_API_URL, and a bundle
+      # without it crashed before the first frame and was silently rolled back (mobile/lib/api.ts).
+      - name: Publish the preview OTA
+        if: env.EXPO_TOKEN != ''
+        working-directory: mobile
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: >
+          npx --yes eas-cli update --branch preview --platform android --environment preview
+          --non-interactive --message "$(printf '%s' "$MSG" | head -n 1)"
+
+      - name: No EXPO_TOKEN — OTA not published
+        if: env.EXPO_TOKEN == ''
+        run: echo "::warning::EXPO_TOKEN secret is not set; this push was NOT published as an OTA. Publish by hand (see CLAUDE.md) or add the secret."
