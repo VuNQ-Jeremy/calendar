@@ -29,6 +29,7 @@ import { handleGameUpgrade } from './game-room';
 import { secure } from './security-headers';
 import { pollerStub } from './zalo-poller';
 import { runScheduled } from '../server/services/notify';
+import { cronJobsFor } from '../server/services/cron-dispatch';
 import { isEnabled as zaloEnabled } from '../server/services/zalo';
 import { createRawDb } from '../server/db/internal';
 import {
@@ -114,7 +115,8 @@ export default {
   },
 
   /**
-   * Cron Triggers (see `triggers.crons` in wrangler.jsonc).
+   * Cron Trigger: only `*​/15 * * * *` is registered (wrangler.jsonc). Each tick runs the jobs
+   * that `cronJobsFor` (server/services/cron-dispatch.ts) picks, keyed by their old cron strings:
    *
    *   `*​/15 * * * *`  — class-starting-soon sweep
    *   `0 1 * * *`     — 01:00 UTC = 08:00 Vietnam (ICT, UTC+7), the daily digest
@@ -139,36 +141,41 @@ export default {
       );
     }
 
-    // System-actor store for the activity log — mirrors the request-scoped one in fetch(), but
-    // there is no Request here at all, which is exactly the case ALS exists for (see audit.ts).
-    const cronStore = newSystemStore('cron', event.cron);
-    ctx.waitUntil(
-      auditALS
-        .run(cronStore, () => runScheduled(event.cron, env, new Date(event.scheduledTime)))
-        .catch((err) => {
-          // A throwing cron is retried by Cloudflare, which for a notification job means
-          // duplicates. The ledger makes that safe, but logging and swallowing is still the
-          // honest behaviour: there is no user waiting on this.
-          console.error('[cron] failed', { cron: event.cron, err: String(err) });
-        })
-        .finally(() => {
-          if (cronStore.entries.length) return flush(createRawDb(env), cronStore);
-        }),
-    );
+    // Only `*/15 * * * *` is registered (the Workers Free plan allows 5 crons per account, shared
+    // with other Workers). The fixed-time jobs ride the top-of-hour tick: cronJobsFor() returns
+    // their old cron strings, so everything below still keys off the same values as before.
+    for (const cron of cronJobsFor(event.scheduledTime)) {
+      // System-actor store for the activity log — mirrors the request-scoped one in fetch(), but
+      // there is no Request here at all, which is exactly the case ALS exists for (see audit.ts).
+      const cronStore = newSystemStore('cron', cron);
+      ctx.waitUntil(
+        auditALS
+          .run(cronStore, () => runScheduled(cron, env, new Date(event.scheduledTime)))
+          .catch((err) => {
+            // A throwing cron is retried by Cloudflare, which for a notification job means
+            // duplicates. The ledger makes that safe, but logging and swallowing is still the
+            // honest behaviour: there is no user waiting on this.
+            console.error('[cron] failed', { cron, err: String(err) });
+          })
+          .finally(() => {
+            if (cronStore.entries.length) return flush(createRawDb(env), cronStore);
+          }),
+      );
 
-    // Retention purge, on the same daily tick as the digest + garden sweep. Bounded and
-    // self-healing (see purgeOldLogs) so a missed day never needs a manual catch-up.
-    if (event.cron === '0 1 * * *') {
-      ctx.waitUntil(
-        purgeOldLogs(createRawDb(env), new Date()).catch((err) =>
-          console.error('[audit] purge failed', { err: String(err) }),
-        ),
-      );
-      ctx.waitUntil(
-        purgeExpiredSessions(createRawDb(env), new Date()).catch((err) =>
-          console.error('[audit] session purge failed', { err: String(err) }),
-        ),
-      );
+      // Retention purge, on the same daily tick as the digest + garden sweep. Bounded and
+      // self-healing (see purgeOldLogs) so a missed day never needs a manual catch-up.
+      if (cron === '0 1 * * *') {
+        ctx.waitUntil(
+          purgeOldLogs(createRawDb(env), new Date()).catch((err) =>
+            console.error('[audit] purge failed', { err: String(err) }),
+          ),
+        );
+        ctx.waitUntil(
+          purgeExpiredSessions(createRawDb(env), new Date()).catch((err) =>
+            console.error('[audit] session purge failed', { err: String(err) }),
+          ),
+        );
+      }
     }
   },
 } satisfies ExportedHandler<Env>;
