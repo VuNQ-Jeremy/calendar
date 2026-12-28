@@ -7,10 +7,8 @@ import { MIcon } from '../../src/icons.jsx';
 import { useLang, LANG_KEY } from '../../src/lib/i18n.jsx';
 import { DevInspector } from '../../src/dev-inspector.jsx';
 
-// Baloo 2 / IBM Plex Mono, not the app's Fredoka / DM Mono: those two ship no
-// Vietnamese subset, so accented heading glyphs fall back per-character and get
-// fake-bolded. See src/styles/landing.css.
-import '@fontsource/baloo-2/600.css';
+// IBM Plex Mono, not the app's DM Mono, which ships no Vietnamese subset. Playpen
+// Sans is loaded by app/root.tsx. See src/styles/landing.css.
 import '@fontsource/ibm-plex-mono/400.css';
 import '../../src/styles/landing.css';
 

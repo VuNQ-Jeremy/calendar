@@ -11,16 +11,25 @@ import {
 import { LanguageProvider, useLang } from '../src/lib/i18n.jsx';
 import { titleForPath } from '../src/lib/page-title.js';
 
-import '@fontsource/fredoka/400.css';
-import '@fontsource/fredoka/500.css';
-import '@fontsource/fredoka/600.css';
-import '@fontsource/fredoka/700.css';
-import '@fontsource/nunito-sans/400.css';
-import '@fontsource/nunito-sans/400-italic.css';
-import '@fontsource/nunito-sans/500.css';
-import '@fontsource/nunito-sans/600.css';
-import '@fontsource/nunito-sans/700.css';
-import '@fontsource/nunito-sans/800.css';
+// Per-subset files, not the bundled `400.css`: that one also pulls in Playpen's emoji
+// subset, which covers digits (so it loads on every page) and draws emoji in one colour.
+// Order matters: the subsets overlap and the last match wins, so latin-ext goes first and is
+// only downloaded for glyphs the other two lack (IPA, mostly).
+import '@fontsource/playpen-sans/latin-ext-400.css';
+import '@fontsource/playpen-sans/vietnamese-400.css';
+import '@fontsource/playpen-sans/latin-400.css';
+import '@fontsource/playpen-sans/latin-ext-500.css';
+import '@fontsource/playpen-sans/vietnamese-500.css';
+import '@fontsource/playpen-sans/latin-500.css';
+import '@fontsource/playpen-sans/latin-ext-600.css';
+import '@fontsource/playpen-sans/vietnamese-600.css';
+import '@fontsource/playpen-sans/latin-600.css';
+import '@fontsource/playpen-sans/latin-ext-700.css';
+import '@fontsource/playpen-sans/vietnamese-700.css';
+import '@fontsource/playpen-sans/latin-700.css';
+import '@fontsource/playpen-sans/latin-ext-800.css';
+import '@fontsource/playpen-sans/vietnamese-800.css';
+import '@fontsource/playpen-sans/latin-800.css';
 import '@fontsource/dm-mono/400.css';
 import '@fontsource/dm-mono/500.css';
 import '../src/ds/styles/styles.css';

@@ -112,8 +112,8 @@ export type ColorIdKey = keyof typeof categoryColor;
 
 /** Font families. Mobile loads these via @expo-google-fonts, not @fontsource. */
 export const typography = {
-  display: 'Fredoka',
-  body: 'Nunito Sans',
+  display: 'Playpen Sans',
+  body: 'Playpen Sans',
   mono: 'DM Mono',
 } as const;
 

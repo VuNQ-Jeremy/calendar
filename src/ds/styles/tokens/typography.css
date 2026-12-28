@@ -1,11 +1,11 @@
 /* ============================================================
    MOCHI · TYPOGRAPHY
-   Display: Fredoka  ·  Body/UI: Nunito Sans  ·  Numeric: DM Mono
+   Display + Body/UI: Playpen Sans  ·  Numeric: DM Mono
    ============================================================ */
 :root {
   /* Families */
-  --font-display: 'Fredoka', 'Trebuchet MS', sans-serif;
-  --font-body:    'Nunito Sans', system-ui, -apple-system, sans-serif;
+  --font-display: 'Playpen Sans', system-ui, sans-serif;
+  --font-body:    'Playpen Sans', system-ui, -apple-system, sans-serif;
   --font-mono:    'DM Mono', ui-monospace, 'SFMono-Regular', monospace;
 
   /* Weights */

@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0385 — 2026-12-28
+Switch the app font to Playpen Sans on web, landing page and mobile; headings now have full Vietnamese glyphs.
+
 ## v0.0384 — 2026-12-08
 Register one cron (*/15) instead of five; the 01:00, 12:00, 13:00 and 17:00 UTC jobs run on the matching top-of-hour tick, freeing account cron slots on the free plan
 

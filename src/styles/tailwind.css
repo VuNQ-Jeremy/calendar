@@ -67,7 +67,7 @@
   --color-input: var(--input);
   --color-ring: var(--border-focus);
 
-  /* Fonts: font-sans = Nunito Sans; font-display utility for Fredoka.
+  /* Fonts: font-sans and font-display both resolve to Playpen Sans.
      (font-mono already resolves to DM Mono via DS --font-mono.) */
   --font-sans: var(--font-body);
   --font-display: var(--font-display);

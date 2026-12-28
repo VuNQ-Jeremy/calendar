@@ -7,12 +7,11 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useFonts } from 'expo-font';
-import { Fredoka_500Medium, Fredoka_600SemiBold } from '@expo-google-fonts/fredoka';
 import {
-  NunitoSans_400Regular,
-  NunitoSans_600SemiBold,
-  NunitoSans_700Bold,
-} from '@expo-google-fonts/nunito-sans';
+  PlaypenSans_400Regular,
+  PlaypenSans_600SemiBold,
+  PlaypenSans_700Bold,
+} from '@expo-google-fonts/playpen-sans';
 import { DMMono_400Regular } from '@expo-google-fonts/dm-mono';
 import { persister, queryClient, wireAppStateToQueries } from '~/lib/query';
 import { AuthProvider, useAuth } from '~/lib/auth';
@@ -78,11 +77,9 @@ function Gate() {
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    Fredoka_500Medium,
-    Fredoka_600SemiBold,
-    NunitoSans_400Regular,
-    NunitoSans_600SemiBold,
-    NunitoSans_700Bold,
+    PlaypenSans_400Regular,
+    PlaypenSans_600SemiBold,
+    PlaypenSans_700Bold,
     DMMono_400Regular,
   });
 

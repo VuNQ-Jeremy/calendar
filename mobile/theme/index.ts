@@ -26,11 +26,11 @@ import {
  * match on Android.
  */
 export const font = {
-  display: 'Fredoka_500Medium',
-  displayBold: 'Fredoka_600SemiBold',
-  body: 'NunitoSans_400Regular',
-  bodyMedium: 'NunitoSans_600SemiBold',
-  bodyBold: 'NunitoSans_700Bold',
+  display: 'PlaypenSans_600SemiBold',
+  displayBold: 'PlaypenSans_700Bold',
+  body: 'PlaypenSans_400Regular',
+  bodyMedium: 'PlaypenSans_600SemiBold',
+  bodyBold: 'PlaypenSans_700Bold',
   mono: 'DMMono_400Regular',
 } as const;
 
