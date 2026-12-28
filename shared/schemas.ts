@@ -207,6 +207,7 @@ export const BehaviorType = z.enum([
   'absent',
   'missing_homework',
   'missing_practice',
+  'no_review',
   'disruptive',
   'praise',
   'other',

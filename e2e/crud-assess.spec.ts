@@ -64,7 +64,15 @@ test.describe('CRUD: assessments', () => {
     const row = page.locator('.lrow', { hasText: 'E2E behavior note' });
     await expect(row).toBeVisible();
 
-    // Edit: flip the type from the default "Late" to "Praise".
+    // Edit: flip the type from the default "Late" to "Did not review old lesson".
+    await row.getByRole('button', { name: 'Edit' }).click();
+    await k.pickSel('Type', 'Did not review old lesson');
+    post = k.posted('/assessments');
+    await k.submit().click();
+    await post;
+    await expect(row.getByText('Did not review old lesson')).toBeVisible();
+
+    // And again to "Praise", the one positive type.
     await row.getByRole('button', { name: 'Edit' }).click();
     await k.pickSel('Type', 'Praise');
     post = k.posted('/assessments');

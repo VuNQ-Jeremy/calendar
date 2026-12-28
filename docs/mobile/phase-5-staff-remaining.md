@@ -86,7 +86,7 @@ Two record types, both CRUD:
 - **`score_records`** — `studentId`, `classId?`, `date`, `score` (0–10, `real`),
   `assessmentTypeId?`, `notes?`
 - **`behavior_records`** — `studentId`, `classId?`, `date`, `type`, `notes?`, where `type` ∈
-  `late | absent | missing_homework | disruptive | praise | other` (`BehaviorType`,
+  `late | absent | missing_homework | missing_practice | no_review | disruptive | praise | other` (`BehaviorType`,
   `shared/schemas.ts:146`)
 
 **Charts:** `src/components/charts.tsx` hand-rolls `ProgressLineChart` and `StackedBarChart` in

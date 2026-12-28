@@ -56,6 +56,7 @@ describe('behaviorComponent()', () => {
 
   it('subtracts one per negative record', () => {
     expect(behaviorComponent(['late', 'disruptive'])).toBe(8);
+    expect(behaviorComponent(['no_review'])).toBe(9);
   });
 
   it('nets praise against negatives', () => {

@@ -15,6 +15,7 @@ export const BEHAVIOR_TYPES = [
   'absent',
   'missing_homework',
   'missing_practice',
+  'no_review',
   'disruptive',
   'praise',
   'other',
@@ -27,6 +28,7 @@ export const NEGATIVE_TYPES: BehaviorTypeId[] = [
   'absent',
   'missing_homework',
   'missing_practice',
+  'no_review',
   'disruptive',
   'other',
 ];
@@ -40,6 +42,8 @@ export const BEHAVIOR_META: Record<BehaviorTypeId, { tk: string; color: string }
   // 'blue' is shared with `other`: all six ColorIds were already spoken for and this is the
   // least-loaded of them.
   missing_practice: { tk: 'bh_missing_practice', color: 'blue' },
+  // Shares 'orange' with `late`, for the same reason; the two sit apart in the chart's stacking order.
+  no_review: { tk: 'bh_no_review', color: 'orange' },
   disruptive: { tk: 'bh_disruptive', color: 'cocoa' },
   praise: { tk: 'bh_praise', color: 'green' },
   other: { tk: 'bh_other', color: 'blue' },
