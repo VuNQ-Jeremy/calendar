@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0388 — 2026-12-28
+Design spec: admin-managed behavior types with points per type (no app change yet)
+
 ## v0.0387 — 2026-12-28
 Assessments: all three tabs share one page width; dev inspector can now select individual tabs
 
