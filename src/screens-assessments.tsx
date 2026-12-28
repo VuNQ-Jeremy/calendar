@@ -718,8 +718,11 @@ function AssessmentsScreen() {
 
   return (
     /* Scores and report are fixed-height splits — chart beside test list, month stats beside
-       the remark form — so neither needs the page to scroll. Behavior keeps the page scroll. */
-    <div className={tab === 'behavior' ? 'content' : 'content content--fill'}>
+       the remark form — so neither needs the page to scroll. Behavior keeps the page scroll,
+       and content--wide gives it the same full width, so switching tabs never resizes the page. */
+    <div
+      className={`content assess-page ${tab === 'behavior' ? 'content--wide' : 'content--fill'}`}
+    >
       <PageHeader
         title={t('assess_title')}
         subtitle={t('assess_sub')}

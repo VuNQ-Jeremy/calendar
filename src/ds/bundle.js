@@ -343,6 +343,7 @@ function Tabs({
     role: "tablist"
   }, rest), tabs.map(t => /*#__PURE__*/React.createElement("button", {
     key: t.id,
+    "data-loc": t['data-loc'],
     role: "tab",
     "aria-selected": value === t.id,
     className: ['mochi-tabs__tab', value === t.id ? 'is-active' : ''].filter(Boolean).join(' '),

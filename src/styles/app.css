@@ -734,6 +734,15 @@ body {
      .content so equal specificity resolves in this direction. */
   max-width: none;
 }
+/* full-bleed like --fill, but the page itself scrolls: the assessments behavior tab, which has
+   to be exactly as wide as its --fill siblings or the header jumps when the tab changes */
+.content--wide {
+  max-width: none;
+}
+/* ...including the page scrollbar, which only the behavior tab can show */
+.main:has(> .assess-page) {
+  scrollbar-gutter: stable;
+}
 
 /* Narrow viewports, part two. This block has to sit AFTER .content rather than
    joining the sidebar-rail block further up: these selectors are all single-class,

@@ -49,6 +49,19 @@ test.describe('CRUD: assessments', () => {
     await expect(row).toHaveCount(0);
   });
 
+  test('every tab is the same width', async ({ page }) => {
+    // Wider than the --layout-xl rail, where a capped tab differs from a full-bleed one.
+    await page.setViewportSize({ width: 1920, height: 900 });
+    const widths: number[] = [];
+    for (const name of ['Scores', 'Attitude & behavior', 'Monthly report']) {
+      const tab = page.getByRole('tab', { name });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      widths.push(await page.locator('.assess-page').evaluate((el) => el.clientWidth));
+    }
+    expect(new Set(widths).size).toBe(1);
+  });
+
   test('behavior record: create, delete', async ({ page }) => {
     const k = ui(page);
     await page.getByRole('tab', { name: 'Attitude & behavior' }).click();
