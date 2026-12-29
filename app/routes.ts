@@ -186,6 +186,7 @@ export default [
   route('flashcards/:slug', 'routes/flashcards.legacy.$slug.tsx'),
 
   layout('routes/_app.tsx', [
+    route('unit-scores', 'routes/unit-scores.tsx'),
     route('dashboard', 'routes/dashboard.tsx'),
     route('calendar', 'routes/calendar.tsx'),
     route('classes', 'routes/classes.tsx'),

@@ -208,9 +208,14 @@ export function CurriculumModal({
     const fd = new FormData();
     fd.set('intent', 'curriculum-delete');
     fd.set('id', d.id);
+    // Stays open until the server answers: a book whose units have scores is refused.
     fetcher.submit(fd, { action: '/vocabulary', method: 'post' });
-    onClose();
   };
+  const deleted = fetcher.state === 'idle' && fetcher.data?.ok;
+  React.useEffect(() => {
+    if (deleted) onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onClose is a fresh arrow every render
+  }, [deleted]);
 
   return (
     <Modal
@@ -284,6 +289,11 @@ export function CurriculumModal({
           onChange={() => setD((x) => ({ ...x, active: !x.active }))}
           label={t('cfg_active')}
         />
+        {fetcher.state === 'idle' && fetcher.data?.error && (
+          <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>
+            {t(fetcher.data.error === 'unit_has_scores' ? 'vc_err_has_scores' : 'vc_err_delete')}
+          </p>
+        )}
         {/* Only offered on create: moving a book between tiers would move every unit with it, which
             is a migration, not a checkbox. */}
         {!d.id && isPlatformAdmin && (
@@ -317,7 +327,7 @@ export function UnitsPanel({
   isPlatformAdmin: boolean;
 }) {
   const { t } = useLang();
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const [draft, setDraft] = React.useState<UnitDraft | null>(null);
   const [confirm, confirmNode] = useConfirm();
 
@@ -354,6 +364,11 @@ export function UnitsPanel({
           {t('vu_add')}
         </Button>
       </div>
+      {fetcher.state === 'idle' && fetcher.data?.error && (
+        <p role="alert" style={{ color: 'var(--danger)', margin: '8px 0 0' }}>
+          {t(fetcher.data.error === 'unit_has_scores' ? 'vu_err_has_scores' : 'vu_err_delete')}
+        </p>
+      )}
       {units.length ? (
         <div className="m-stack" style={{ gap: 6, marginTop: 10 }}>
           {units.map((u) => (

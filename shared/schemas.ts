@@ -226,6 +226,31 @@ export const ScoreRecordInput = z.object({
 });
 export type ScoreRecordInput = z.infer<typeof ScoreRecordInput>;
 
+/** A test inside a unit. The class and unit are fixed at creation. */
+export const UnitTestInput = z.object({
+  classId: z.string().min(1),
+  unitId: z.string().min(1),
+  name: z.string().trim().min(1).max(100),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type UnitTestInput = z.infer<typeof UnitTestInput>;
+
+/** The changed cells of the score grid. `score: null` clears one. */
+export const UnitScoresInput = z.object({
+  cells: z
+    .array(
+      z.object({
+        testId: z.string().min(1),
+        studentId: z.string().min(1),
+        skill: z.enum(['vocab', 'grammar']),
+        score: z.number().min(0).max(10).nullable(),
+      }),
+    )
+    .min(1)
+    .max(2000),
+});
+export type UnitScoresInput = z.infer<typeof UnitScoresInput>;
+
 export const AssessmentTypeInput = z.object({
   name: z.string().trim().min(1).max(100),
   active: FormBool.default(true),

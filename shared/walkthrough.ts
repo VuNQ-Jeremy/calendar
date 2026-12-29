@@ -505,7 +505,7 @@ export const STORIES: TourStory[] = [
     tag: 'caution',
     route: '/assessments',
     account: 'staff',
-    specs: ['crud-assess.spec.ts'],
+    specs: ['crud-assess.spec.ts', 'crud-unit-scores.spec.ts'],
     steps: [
       { kind: 'goto', text: 'Open Assessments', route: '/assessments' },
       {
@@ -521,6 +521,10 @@ export const STORIES: TourStory[] = [
         text: 'Monthly report tab → set the star ratings on the test student’s card and press Save report',
       },
       { kind: 'check', text: 'Reload — all three entries persist' },
+      {
+        kind: 'check',
+        text: 'Open Unit scores in the menu and pick a class, a book and a unit. Add test, type a Vocabulary and a Grammar score for the test student only, and press Save scores. The unit average updates as you type; 7,5 and 7.5 both work, and 11 is refused. Then press the pencil on that test and Delete it.',
+      },
       {
         kind: 'check',
         text: 'Cleanup: delete the score, the behavior entry and the monthly report (Delete, then Confirm on each). Do not touch the seeded assessment types or remark criteria themselves.',

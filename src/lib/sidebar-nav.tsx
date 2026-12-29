@@ -101,6 +101,13 @@ export const NAV: NavSection[] = [
         icon: 'chart',
         staffOnly: true,
       },
+      {
+        id: 'unit-scores',
+        path: '/unit-scores',
+        tk: 'nav_unit_scores',
+        icon: 'list',
+        staffOnly: true,
+      },
       { id: 'rankings', path: '/rankings', tk: 'nav_rankings', icon: 'grad', staffOnly: true },
       {
         id: 'tui-mu',

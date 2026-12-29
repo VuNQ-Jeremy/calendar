@@ -4905,3 +4905,92 @@ textarea.pr-sheet__cell {
   text-align: center;
   color: var(--text-muted);
 }
+
+/* ============================================================ UNIT SCORES ============================================================ */
+/* The score-entry grid on /unit-scores. Names stay put while the tests scroll sideways. */
+.us-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.us-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.us-wrap {
+  overflow-x: auto;
+  background: var(--surface-card);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+.us-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: var(--text-sm);
+}
+.us-grid th,
+.us-grid td {
+  padding: 6px 8px;
+  text-align: center;
+  border-bottom: 1px solid var(--border-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.us-grid thead th {
+  color: var(--text-muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.us-grid tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.us-grid .us-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 130px;
+  text-align: left;
+  color: var(--text-strong);
+  background: var(--surface-card);
+}
+.us-grid small {
+  display: block;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.us-grid .us-first {
+  border-left: 1px solid var(--border-subtle);
+}
+.us-grid .us-avg {
+  background: var(--surface-raised);
+}
+.us-test {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-strong);
+}
+.us-input {
+  width: 64px;
+  height: 40px;
+  font: inherit;
+  font-size: 16px;
+  text-align: center;
+  color: var(--text-strong);
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+.us-input[data-dirty] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.us-input[aria-invalid='true'] {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}

@@ -752,6 +752,51 @@ export const curriculumUnits = sqliteTable(
   (t) => [index('idx_curriculum_units_tenant').on(t.tenantId)],
 );
 
+/** One test a class sat inside a unit; see migrations/0059. */
+export const unitTests = sqliteTable(
+  'unit_tests',
+  {
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id').notNull(),
+    classId: text('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    /** RESTRICT, so neither a unit nor its book can be deleted out from under scores. */
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => curriculumUnits.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    date: text('date').notNull(),
+    createdAt: text('created_at'),
+  },
+  (t) => [
+    index('idx_unit_tests_class').on(t.classId, t.unitId),
+    index('idx_unit_tests_unit').on(t.unitId),
+    index('idx_unit_tests_tenant_date').on(t.tenantId, t.date),
+  ],
+);
+
+/** A student's two scores on one unit test, 0–10. NULL is "not scored", never zero. */
+export const unitTestScores = sqliteTable(
+  'unit_test_scores',
+  {
+    tenantId: text('tenant_id').notNull(),
+    testId: text('test_id')
+      .notNull()
+      .references(() => unitTests.id, { onDelete: 'cascade' }),
+    studentId: text('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    vocab: real('vocab'),
+    grammar: real('grammar'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.testId, t.studentId] }),
+    index('idx_unit_test_scores_student').on(t.studentId),
+    index('idx_unit_test_scores_tenant').on(t.tenantId),
+  ],
+);
+
 /** The books a class is taught from. Many-to-many: a class may use several at once. */
 export const classCurricula = sqliteTable(
   'class_curricula',

@@ -302,7 +302,13 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
 
   if (intent === 'curriculum-delete') {
     if (!id) return Response.json({ error: 'missing id' }, { status: 400 });
-    await curriculaSvc.remove(db, id, { isPlatformAdmin: staff.isPlatformAdmin });
+    try {
+      await curriculaSvc.remove(db, id, tier);
+    } catch (err) {
+      // Returned, like the unit intents below: the open dialog explains why a book with scores stays.
+      if (err instanceof Response) return err;
+      throw err;
+    }
     return { ok: true };
   }
 

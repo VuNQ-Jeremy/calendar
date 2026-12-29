@@ -1,9 +1,10 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import {
   curriculumUnits,
   flashcardTopics,
   flashcardWords,
+  unitTests,
   vocabCurricula,
   vocabWordTopics,
 } from '../db/schema';
@@ -191,12 +192,26 @@ export async function update(
   record({ action: 'update', entityType: 'vocab_curriculum', entityId: id, after: set });
 }
 
+/** 409 when any test was sat in these units: deleting them would take students' scores along. */
+async function assertNoTests(db: TenantDb, units: SQL): Promise<void> {
+  // tenant-unscoped: a shared unit can hold ANOTHER school's scores, and those must block it too.
+  // Only the fact that a row exists is used; nothing about it leaves this function.
+  const rows = await db.raw
+    .select({ id: unitTests.id })
+    .from(unitTests)
+    .innerJoin(curriculumUnits, eq(curriculumUnits.id, unitTests.unitId))
+    .where(units)
+    .limit(1);
+  if (rows[0]) throw fail('unit_has_scores', 409);
+}
+
 export async function remove(
   db: TenantDb,
   id: string,
   opts: { isPlatformAdmin: boolean },
 ): Promise<void> {
   await assertWritable(db, id, opts.isPlatformAdmin);
+  await assertNoTests(db, eq(curriculumUnits.curriculumId, id));
   record({ action: 'delete', entityType: 'vocab_curriculum', entityId: id });
   // The book's units cascade away; their decks survive with `unit_id` set to NULL by the FK and
   // become free-standing again, which is far kinder than cascading a book's worth of words.
@@ -323,6 +338,7 @@ export async function removeUnit(
   opts: { isPlatformAdmin: boolean },
 ): Promise<void> {
   const before = await writableUnit(db, id, opts.isPlatformAdmin);
+  await assertNoTests(db, eq(curriculumUnits.id, id));
   // tenant-unscoped: two-tier pool row; `writableUnit` is the fence.
   await db.raw.delete(curriculumUnits).where(eq(curriculumUnits.id, id));
   record({ action: 'delete', entityType: 'curriculum_unit', entityId: id, before });
