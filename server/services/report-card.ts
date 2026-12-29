@@ -7,6 +7,7 @@ import * as gardenSvc from './garden';
 import * as attendanceSvc from './attendance';
 import * as subjectsSvc from './subjects';
 import * as checkinSvc from './checkin';
+import * as unitScoresSvc from './unit-scores';
 import * as practiceSvc from './practice';
 import { NEGATIVE_TYPES, scoreStats, scoreStatsByClass } from '../../shared/logic/assess';
 import { ictDateOf } from '../../shared/logic/tests';
@@ -41,6 +42,7 @@ export async function buildReportCard(db: TenantDb, studentId: string, month: st
     staffList,
     tuiMu,
     practice,
+    unitSections,
   ] = await Promise.all([
     peopleSvc.listStudents(db),
     classesSvc.listLite(db),
@@ -62,6 +64,8 @@ export async function buildReportCard(db: TenantDb, studentId: string, month: st
       : Promise.resolve(null),
     // Same degrade-do-not-die posture as the garden line above: null just drops the block.
     practiceSvc.studentPracticeForReport(db, studentId, month).catch(() => null),
+    // Not degraded: these numbers ARE the report, and [] would silently print the old layout.
+    unitScoresSvc.reportSections(db, studentId, month),
   ]);
 
   const student = students.find((s) => s.id === studentId);
@@ -138,5 +142,7 @@ export async function buildReportCard(db: TenantDb, studentId: string, month: st
     // Nhiệm vụ: done/total, the excused balance, the active warning and recent feedback lines.
     // Null when the student is in no Practice-enabled class, which hides the block entirely.
     practice,
+    // Scores by unit. Non-empty switches the printed report to the layout by unit.
+    unitSections,
   };
 }

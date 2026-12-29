@@ -159,8 +159,9 @@ function RemarkForm({
     comment: existing?.comment ?? '',
   });
   // Every rating is required: a report with a blank row reads as an oversight, not a judgement.
-  // With no criteria configured there is nothing to save — the empty state below explains why.
-  const complete = criteria.length > 0 && criteria.every((c) => (draft.ratings[c.id] ?? 0) >= 1);
+  // The one exception is a comment with no stars at all: the report by unit prints only the comment.
+  const rated = criteria.filter((c) => (draft.ratings[c.id] ?? 0) >= 1).length;
+  const complete = rated > 0 ? rated === criteria.length : Boolean(draft.comment.trim());
 
   return (
     <Card className={className} style={{ padding: 18 }}>

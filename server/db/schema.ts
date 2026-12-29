@@ -797,6 +797,46 @@ export const unitTestScores = sqliteTable(
   ],
 );
 
+/** A mock exam (thi thử) one class sat; see migrations/0060. */
+export const mockExams = sqliteTable(
+  'mock_exams',
+  {
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id').notNull(),
+    classId: text('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    date: text('date').notNull(),
+    createdAt: text('created_at'),
+  },
+  (t) => [
+    index('idx_mock_exams_class').on(t.classId, t.date),
+    index('idx_mock_exams_tenant').on(t.tenantId),
+  ],
+);
+
+/** One student's total on a mock exam and the comment written for it. NULL score = did not sit it. */
+export const mockExamResults = sqliteTable(
+  'mock_exam_results',
+  {
+    tenantId: text('tenant_id').notNull(),
+    examId: text('exam_id')
+      .notNull()
+      .references(() => mockExams.id, { onDelete: 'cascade' }),
+    studentId: text('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    score: real('score'),
+    comment: text('comment'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.examId, t.studentId] }),
+    index('idx_mock_exam_results_student').on(t.studentId),
+    index('idx_mock_exam_results_tenant').on(t.tenantId),
+  ],
+);
+
 /** The books a class is taught from. Many-to-many: a class may use several at once. */
 export const classCurricula = sqliteTable(
   'class_curricula',

@@ -1,8 +1,20 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte, type SQL } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-import { classes, curriculumUnits, students, unitTests, unitTestScores } from '../db/schema';
+import {
+  classes,
+  curriculumUnits,
+  students,
+  unitTests,
+  unitTestScores,
+  vocabCurricula,
+} from '../db/schema';
 import { chunk, rowsPerStatement, SCOPED_MAX_BOUND_PARAMS, type TenantDb } from '../db/index';
 import type { UnitScoresInput, UnitTestInput } from '../../shared/schemas';
+import {
+  buildUnitSections,
+  type UnitScoreInput,
+  type UnitSection,
+} from '../../shared/logic/unit-report';
 import { record, recordCreate, recordDelete } from './audit';
 
 /**
@@ -194,4 +206,53 @@ export async function saveScores(db: TenantDb, input: UnitScoresInput): Promise<
     before,
     after,
   });
+}
+
+/**
+ * The unit half of one student's monthly report; [] when they have no unit scores that month, which
+ * is what keeps older months on the report they always had.
+ */
+export async function reportSections(
+  db: TenantDb,
+  studentId: string,
+  month: string,
+): Promise<UnitSection[]> {
+  // Dates are YYYY-MM-DD text, so "-31" bounds every month.
+  const upToMonth = lte(unitTests.date, `${month}-31`);
+  const read = (where: SQL): Promise<UnitScoreInput[]> =>
+    db.raw
+      .select({
+        studentId: unitTestScores.studentId,
+        testId: unitTests.id,
+        testName: unitTests.name,
+        date: unitTests.date,
+        createdAt: unitTests.createdAt,
+        classId: unitTests.classId,
+        className: classes.name,
+        bookId: vocabCurricula.id,
+        bookName: vocabCurricula.name,
+        unitId: curriculumUnits.id,
+        unitNo: curriculumUnits.unitNo,
+        unitName: curriculumUnits.name,
+        vocab: unitTestScores.vocab,
+        grammar: unitTestScores.grammar,
+      })
+      .from(unitTestScores)
+      .innerJoin(unitTests, eq(unitTests.id, unitTestScores.testId))
+      .innerJoin(classes, eq(classes.id, unitTests.classId))
+      .innerJoin(curriculumUnits, eq(curriculumUnits.id, unitTests.unitId))
+      .innerJoin(vocabCurricula, eq(vocabCurricula.id, curriculumUnits.curriculumId))
+      .where(db.own(unitTestScores, where, upToMonth));
+
+  const mine = await read(eq(unitTestScores.studentId, studentId));
+  const now = mine.filter((r) => r.date.startsWith(month));
+  if (!now.length) return [];
+  const peers: UnitScoreInput[] = [];
+  for (const classId of new Set(now.map((r) => r.classId))) {
+    const units = [...new Set(now.filter((r) => r.classId === classId).map((r) => r.unitId))];
+    peers.push(
+      ...(await read(and(eq(unitTests.classId, classId), inArray(unitTests.unitId, units))!)),
+    );
+  }
+  return buildUnitSections(studentId, month, mine, peers);
 }

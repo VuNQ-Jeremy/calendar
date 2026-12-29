@@ -1,10 +1,16 @@
 import React from 'react';
-import { Link, useBlocker, useFetcher, useLoaderData, useSearchParams } from 'react-router';
+import { Link, useFetcher, useLoaderData, useSearchParams } from 'react-router';
 import { DS } from './ds/index.js';
 import { MIcon } from './icons.jsx';
-import { Empty, MDatePicker, Modal, MSelect, PageHeader, useConfirm } from './ui.jsx';
+import { Empty, MSelect, PageHeader, useConfirm } from './ui.jsx';
 import { iso, schoolToday } from './lib/core.js';
 import { useLang } from './lib/i18n.jsx';
+import {
+  moveDown,
+  SheetModal,
+  useUnsavedGuard,
+  type SheetDraft,
+} from './components/score-sheet.jsx';
 import { formatDmy } from '../shared/logic/dates.js';
 import { parseScore, unitAverage } from '../shared/logic/unit-scores.js';
 import type { UnitTestRow, UnitTestScoreRow } from '../server/services/unit-scores.js';
@@ -91,15 +97,12 @@ export function UnitScoresScreen() {
   );
 }
 
-type TestDraft = { id?: string; name: string; date: string };
-
 function ScoreGrid({ data }: { data: UnitScoresData }) {
   const { classId, unitId, tests, scores, roster } = data;
   const { t } = useLang();
   const saver = useFetcher<{ ok?: boolean }>();
-  const [modal, setModal] = React.useState<TestDraft | null>(null);
+  const [modal, setModal] = React.useState<SheetDraft | null>(null);
   const [confirm, confirmNode] = useConfirm();
-  const gridRef = React.useRef<HTMLTableElement>(null);
 
   /** What has been typed and not saved, by cell. Everything else shows what the server has. */
   const [edits, setEdits] = React.useState<Record<string, string>>({});
@@ -155,35 +158,7 @@ function ScoreGrid({ data }: { data: UnitScoresData }) {
   }, [saver.state, saver.data]);
   const saveFailed = saver.state === 'idle' && saver.data != null && !saver.data.ok;
 
-  // Leaving with unsaved scores asks first, in the app and in the browser.
-  const blocker = useBlocker(dirty);
-  React.useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    void confirm({
-      title: t('us_leave_q'),
-      message: t('us_leave_msg', { n: pending.length }),
-      confirmLabel: t('us_leave'),
-      danger: true,
-    }).then((ok) => (ok ? blocker.proceed() : blocker.reset()));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- asks once per blocked navigation
-  }, [blocker.state]);
-  React.useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
-
-  // Enter goes down the column, the way a marked pile of papers is typed in.
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, row: number, col: number) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    const next = gridRef.current?.querySelector<HTMLInputElement>(
-      `input[data-cell="${row + (e.shiftKey ? -1 : 1)}:${col}"]`,
-    );
-    next?.focus();
-    next?.select();
-  };
+  useUnsavedGuard(pending.length, confirm);
 
   const newTest = () =>
     setModal({ name: t('us_test_default', { n: tests.length + 1 }), date: iso(schoolToday()) });
@@ -232,7 +207,7 @@ function ScoreGrid({ data }: { data: UnitScoresData }) {
         </Card>
       ) : (
         <div className="us-wrap">
-          <table className="us-grid" ref={gridRef}>
+          <table className="us-grid">
             <thead>
               <tr>
                 <th rowSpan={2} className="us-name">
@@ -302,7 +277,7 @@ function ScoreGrid({ data }: { data: UnitScoresData }) {
                               value={text}
                               onChange={(e) => type(k, e.target.value)}
                               onFocus={(e) => e.target.select()}
-                              onKeyDown={(e) => onKeyDown(e, row, ti * 2 + si)}
+                              onKeyDown={moveDown}
                             />
                           </td>
                         );
@@ -332,110 +307,15 @@ function ScoreGrid({ data }: { data: UnitScoresData }) {
     <>
       {tests.length ? grid : emptyState}
       {modal && (
-        <TestModal
-          classId={classId}
-          unitId={unitId}
+        <SheetModal
+          action="/unit-scores"
+          kind="test"
+          createFields={{ classId, unitId }}
           initial={modal}
           onClose={() => setModal(null)}
         />
       )}
       {confirmNode}
     </>
-  );
-}
-
-function TestModal({
-  classId,
-  unitId,
-  initial,
-  onClose,
-}: {
-  classId: string;
-  unitId: string;
-  initial: TestDraft;
-  onClose: () => void;
-}) {
-  const { t } = useLang();
-  const fetcher = useFetcher<{ ok?: boolean }>();
-  const [d, setD] = React.useState(initial);
-  const [confirm, confirmNode] = useConfirm();
-  const busy = fetcher.state !== 'idle';
-  const done = !busy && fetcher.data?.ok;
-  React.useEffect(() => {
-    if (done) onClose();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- onClose is a fresh arrow every render
-  }, [done]);
-
-  const send = (intent: string, fields: Record<string, string>) => {
-    const fd = new FormData();
-    fd.set('intent', intent);
-    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
-    fetcher.submit(fd, { action: '/unit-scores', method: 'post' });
-  };
-  const save = () => {
-    const base = { name: d.name.trim(), date: d.date };
-    if (d.id) send('test-update', { id: d.id, ...base });
-    else send('test-create', { classId, unitId, ...base });
-  };
-  const del = async () => {
-    const ok = await confirm({
-      title: t('us_delete_q'),
-      message: t('us_delete_msg', { name: initial.name }),
-      confirmLabel: t('delete'),
-      danger: true,
-    });
-    if (ok && d.id) send('test-delete', { id: d.id });
-  };
-
-  return (
-    <Modal
-      open
-      title={t(d.id ? 'us_edit_test' : 'us_add_test')}
-      width={440}
-      onClose={onClose}
-      footer={
-        <div className="m-row" style={{ justifyContent: 'space-between', width: '100%' }}>
-          {d.id ? (
-            <Button variant="danger" onClick={del} disabled={busy}>
-              {t('delete')}
-            </Button>
-          ) : (
-            <span />
-          )}
-          <div className="m-row" style={{ gap: 8 }}>
-            <Button variant="secondary" onClick={onClose}>
-              {t('cancel')}
-            </Button>
-            <Button variant="primary" onClick={save} disabled={busy || !d.name.trim() || !d.date}>
-              {t('save')}
-            </Button>
-          </div>
-        </div>
-      }
-    >
-      <div className="m-stack">
-        <div className="mochi-field">
-          <label className="mochi-field__label">{t('us_test_name')}</label>
-          <input
-            className="mochi-input"
-            autoFocus
-            maxLength={100}
-            value={d.name}
-            onChange={(e) => setD((x) => ({ ...x, name: e.target.value }))}
-          />
-        </div>
-        <MDatePicker
-          label={t('assess_date')}
-          value={d.date}
-          onChange={(v) => setD((x) => ({ ...x, date: v }))}
-        />
-        {!busy && fetcher.data && !fetcher.data.ok && (
-          <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>
-            {t('us_test_failed')}
-          </p>
-        )}
-      </div>
-      {confirmNode}
-    </Modal>
   );
 }

@@ -108,6 +108,13 @@ export const NAV: NavSection[] = [
         icon: 'list',
         staffOnly: true,
       },
+      {
+        id: 'mock-exams',
+        path: '/mock-exams',
+        tk: 'nav_mock_exams',
+        icon: 'flag',
+        staffOnly: true,
+      },
       { id: 'rankings', path: '/rankings', tk: 'nav_rankings', icon: 'grad', staffOnly: true },
       {
         id: 'tui-mu',

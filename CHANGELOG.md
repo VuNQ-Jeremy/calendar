@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0391 — 2026-12-29
+Mock exam scores and comments, plus two new reports with charts and an anonymous ranking: a monthly report by unit and a mock exam report, each in two columns or tall for phones.
+
 ## v0.0390 — 2026-12-29
 New Unit scores page: add tests inside a unit and type vocabulary and grammar scores for the whole class, with unit averages. A unit or book with scores can no longer be deleted.
 

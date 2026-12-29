@@ -74,6 +74,18 @@ test.describe('CRUD: unit scores', () => {
     await expect(vocab).toHaveValue('7.5');
     await expect(page.locator('.us-grid tbody tr', { hasText: 'Leo Park' })).toContainText('6.8');
 
+    // The month's report now prints by unit. `s1` is Leo Park in seed.sql.
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    await page.goto(`/assessments/${month}/s1/report`);
+    await expect(page.getByRole('heading', { name: 'Unit 1: tests' })).toBeVisible();
+    await expect(page.locator('.nr__rank--me')).toContainText('6.8');
+    // A month with no unit scores keeps the original slip.
+    await page.goto('/assessments/2026-06/s1/report');
+    await expect(page.locator('.rslip__title')).toBeVisible();
+    await page.goto('/unit-scores');
+    await k.on(page).pickSel('Class', cls);
+
     // Clearing one half keeps the other.
     await vocab.fill('');
     post = k.posted('/unit-scores');

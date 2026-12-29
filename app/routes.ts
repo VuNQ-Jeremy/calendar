@@ -54,6 +54,8 @@ export default [
   // Printable monthly report (phiếu nhận xét) — the only thing about assessments a parent sees,
   // so it is a document, not an app screen.
   route('assessments/:month/:studentId/report', 'routes/assessments.$month.$studentId.report.tsx'),
+  // One student's mock exam report: a document, like the monthly one above.
+  route('mock-exams/:examId/:studentId/report', 'routes/mock-exams.$examId.$studentId.report.tsx'),
   // "Nhắc buổi sau" share card — an image for the class Zalo group, same reasoning again.
   route('session-preview/:eventId/:date/print', 'routes/session-preview.$eventId.$date.print.tsx'),
   // Class-garden share card — another image for the class group chat, so another document.
@@ -187,6 +189,7 @@ export default [
 
   layout('routes/_app.tsx', [
     route('unit-scores', 'routes/unit-scores.tsx'),
+    route('mock-exams', 'routes/mock-exams.tsx'),
     route('dashboard', 'routes/dashboard.tsx'),
     route('calendar', 'routes/calendar.tsx'),
     route('classes', 'routes/classes.tsx'),

@@ -23,5 +23,6 @@ export const loader = withAuth('parent', async ({ db, user, params }) => {
 
   const data = await buildReportCard(db, studentId, parsed.data);
   if (!data) throw fail('unknown_student', 404);
-  return data;
+  // The phone still draws the older layout, so the unit half stays off the wire until it has a use.
+  return { ...data, unitSections: undefined };
 });

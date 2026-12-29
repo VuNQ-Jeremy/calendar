@@ -101,6 +101,8 @@ INSERT INTO flashcard_topics (id, tenant_id, name, slug, description, color, cre
 -- already gone and the SET NULL has nothing to do.
 -- Units and class links (migration 0058) cascade from the books, but are spelled out like the rest.
 -- Unit tests (migration 0059) go first: they RESTRICT the delete of the units below.
+DELETE FROM mock_exam_results;
+DELETE FROM mock_exams;
 DELETE FROM unit_test_scores;
 DELETE FROM unit_tests;
 DELETE FROM class_curricula;

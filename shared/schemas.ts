@@ -251,6 +251,29 @@ export const UnitScoresInput = z.object({
 });
 export type UnitScoresInput = z.infer<typeof UnitScoresInput>;
 
+export const MockExamInput = z.object({
+  classId: z.string().min(1),
+  name: z.string().trim().min(1).max(100),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type MockExamInput = z.infer<typeof MockExamInput>;
+
+/** The changed rows of one mock exam. An absent field is left as stored; null clears it. */
+export const MockResultsInput = z.object({
+  examId: z.string().min(1),
+  rows: z
+    .array(
+      z.object({
+        studentId: z.string().min(1),
+        score: z.number().min(0).max(10).nullable().optional(),
+        comment: z.string().max(4000).nullable().optional(),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+export type MockResultsInput = z.infer<typeof MockResultsInput>;
+
 export const AssessmentTypeInput = z.object({
   name: z.string().trim().min(1).max(100),
   active: FormBool.default(true),
@@ -1519,9 +1542,8 @@ const RemarkRatings = z.preprocess(
       return v;
     }
   },
-  z.record(z.string().min(1), RemarkRating).refine((r) => Object.keys(r).length > 0, {
-    message: 'at least one rating required',
-  }),
+  // May be empty: the report by unit prints only the comment, so a month can be comment-only.
+  z.record(z.string().min(1), RemarkRating),
 );
 
 export const MonthlyRemarkInput = z.object({

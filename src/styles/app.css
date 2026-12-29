@@ -4994,3 +4994,26 @@ textarea.pr-sheet__cell {
   border-color: var(--danger);
   background: var(--danger-soft);
 }
+.us-pick__with {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.us-pick__with > .mochi-field {
+  flex: 1;
+  min-width: 0;
+}
+.us-grid .us-wide {
+  width: 100%;
+  min-width: 240px;
+}
+.us-input--text {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 56px;
+  padding: 8px 10px;
+  line-height: 1.4;
+  text-align: left;
+  resize: vertical;
+}
