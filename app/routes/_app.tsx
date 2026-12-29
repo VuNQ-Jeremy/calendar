@@ -358,6 +358,8 @@ function NavProgress() {
  * marking it stale), revalidate so useLoaderData picks up the new data.
  * Nearly free: shouldRevalidate above skips the layout loader and the child
  * clientLoader is a cache hit (or stale hit that kicks its own refresh).
+ * A change that lands while the router is busy is remembered and applied when it is idle; dropping
+ * it left new data in the cache and old data on screen.
  * Skips when the key was hard-deleted (cacheGet undefined) — React Router's
  * automatic post-action revalidation already covers that case.
  */
@@ -368,19 +370,28 @@ function useStaleRouteRefresh() {
   const key = cacheKeyForPath(location.pathname);
   const ref = React.useRef({ revalidator, navigation });
   ref.current = { revalidator, navigation };
+  /** The key whose change arrived while the router was busy, to be picked up once it is idle. */
+  const missed = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (!key) return;
     return subscribe(key, () => {
+      if (cacheGet(key) === undefined) return;
       const cur = ref.current;
-      if (
-        cacheGet(key) !== undefined &&
-        cur.navigation.state === 'idle' &&
-        cur.revalidator.state === 'idle'
-      ) {
+      if (cur.navigation.state === 'idle' && cur.revalidator.state === 'idle') {
         cur.revalidator.revalidate();
+      } else {
+        missed.current = key;
       }
     });
   }, [key]);
+  const idle = navigation.state === 'idle' && revalidator.state === 'idle';
+  React.useEffect(() => {
+    if (!idle || missed.current === null) return;
+    // Only for the page still on screen: any other page reads the cache when it is next opened.
+    const run = missed.current === key && cacheGet(key) !== undefined;
+    missed.current = null;
+    if (run) ref.current.revalidator.revalidate();
+  }, [idle, key]);
 }
 
 /**

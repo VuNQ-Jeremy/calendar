@@ -103,6 +103,50 @@ interface SelectOption {
   label: string;
 }
 
+/**
+ * Close an anchored menu on an outside press, a resize, or when its trigger moves.
+ *
+ * "Moves", not "something scrolled". Browsers deliver a scroll event a frame late, so a scroll that
+ * finished just BEFORE the click that opened the menu is only reported after it, and closing on the
+ * event alone shut the menu the instant it opened. That hit any field far enough down a dialog to be
+ * scrolled to first. Comparing positions also covers the scrolls that never matter: the menu's own
+ * list, and a blurred input resetting its scrollLeft.
+ */
+function useMenuDismiss(
+  open: boolean,
+  triggerRef: React.RefObject<HTMLElement | null>,
+  menuRef: React.RefObject<HTMLElement | null>,
+  dismiss: () => void,
+) {
+  const latest = React.useRef(dismiss);
+  React.useEffect(() => {
+    latest.current = dismiss;
+  });
+  React.useEffect(() => {
+    const from = triggerRef.current?.getBoundingClientRect();
+    if (!open || !from) return;
+    const onDown = (e: PointerEvent) => {
+      const at = e.target as Node;
+      if (!menuRef.current?.contains(at) && !triggerRef.current?.contains(at)) latest.current();
+    };
+    const onScroll = () => {
+      const now = triggerRef.current?.getBoundingClientRect();
+      if (!now || Math.abs(now.top - from.top) > 1 || Math.abs(now.left - from.left) > 1) {
+        latest.current();
+      }
+    };
+    const onResize = () => latest.current();
+    document.addEventListener('pointerdown', onDown);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [open, triggerRef, menuRef]);
+}
+
 interface SelectProps {
   label?: string;
   value: string;
@@ -148,36 +192,7 @@ function Select({ label, value, onChange, options, hint }: SelectProps) {
     close();
   };
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (
-        !menuRef.current?.contains(e.target as Node) &&
-        !triggerRef.current?.contains(e.target as Node)
-      )
-        setOpen(false);
-    };
-    const onScroll = (e: Event) => {
-      // Ignore scrolling that happens inside the menu itself (e.g. a long
-      // time-picker list), and scrolls of elements that do not contain the
-      // trigger — e.g. a filled text input resetting its own scrollLeft when
-      // the trigger click blurs it, which otherwise dismissed the menu the
-      // instant it opened. Only a scrolling ancestor moves the anchored menu.
-      const t = e.target as Node & { contains?: (n: Node | null) => boolean };
-      if (menuRef.current?.contains(t)) return;
-      if (!t.contains?.(triggerRef.current ?? null)) return;
-      setOpen(false);
-    };
-    const onResize = () => setOpen(false);
-    document.addEventListener('pointerdown', onDown);
-    window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', onResize);
-    return () => {
-      document.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', onResize);
-    };
-  }, [open]);
+  useMenuDismiss(open, triggerRef, menuRef, () => setOpen(false));
 
   React.useEffect(() => {
     if (!open) return;
@@ -338,34 +353,7 @@ function DatePicker({ label, value, onChange, hint, clearable, required }: DateP
     close();
   };
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (
-        !menuRef.current?.contains(e.target as Node) &&
-        !triggerRef.current?.contains(e.target as Node)
-      )
-        setOpen(false);
-    };
-    const onScroll = (e: Event) => {
-      // Same guard as Select's menu: ignore scrolls inside the popover and
-      // scrolls of elements that don't contain the trigger (a blurred input
-      // resetting its scrollLeft must not dismiss the calendar).
-      const t = e.target as Node & { contains?: (n: Node | null) => boolean };
-      if (menuRef.current?.contains(t)) return;
-      if (!t.contains?.(triggerRef.current ?? null)) return;
-      setOpen(false);
-    };
-    const onResize = () => setOpen(false);
-    document.addEventListener('pointerdown', onDown);
-    window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', onResize);
-    return () => {
-      document.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', onResize);
-    };
-  }, [open]);
+  useMenuDismiss(open, triggerRef, menuRef, () => setOpen(false));
 
   React.useEffect(() => {
     if (!open) return;

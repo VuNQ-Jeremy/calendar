@@ -4,6 +4,7 @@ import { DS } from '../ds/index.js';
 import { MIcon } from '../icons.jsx';
 import { Modal, MSelect, PageHeader, Empty, useConfirm } from '../ui.jsx';
 import { useLang } from '../lib/i18n.jsx';
+import { settledReply } from '../lib/settled-reply.js';
 import { isWindowOpen } from '../../shared/logic/tests.js';
 import type { TestRow, TestQuestionRow } from '../../server/services/tests.js';
 import type { ClassRow } from '../../server/services/classes.js';
@@ -50,7 +51,8 @@ export function TestsScreen() {
   const [fMode, setFMode] = React.useState('');
 
   // The create action returns the new row; jump straight into its detail page.
-  const createdId = fetcher.data?.ok ? fetcher.data.test?.id : undefined;
+  const reply = settledReply(fetcher);
+  const createdId = reply?.ok ? reply.test?.id : undefined;
   React.useEffect(() => {
     if (createdId) navigate(`/tests/${createdId}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps

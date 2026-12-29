@@ -107,6 +107,24 @@ describe('live client', () => {
     stop?.();
   });
 
+  it('applies a change that lands inside the echo window once the window is over', () => {
+    vi.useFakeTimers();
+    try {
+      invalidateAfterMutation('calendar');
+      cacheSet(K.calendar, { events: [] });
+      const socket = start();
+      vi.advanceTimersByTime(1000);
+      // Somebody else's write, one second after ours: indistinguishable from our echo.
+      socket.receive({ type: 'invalidate', domain: 'calendar', ts: Date.now() });
+      expect(isStale(K.calendar)).toBe(false);
+      vi.advanceTimersByTime(2500);
+      expect(isStale(K.calendar)).toBe(true);
+      stop?.();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   /**
    * The bug this guards: React Router asks shouldRevalidate several times per
    * revalidation and acts on the LAST answer. A flag that cleared itself on

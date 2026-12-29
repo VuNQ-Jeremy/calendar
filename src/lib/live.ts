@@ -17,7 +17,7 @@ import { isMutationDomain, type MutationDomain } from '../../shared/live.js';
 /** Domains whose changes move a sidebar badge, and so need the layout loader re-run. */
 const BADGE_DOMAINS: ReadonlySet<MutationDomain> = new Set(['people', 'feedback', 'tests']);
 
-/** Ignore a broadcast this tab itself caused within this window. */
+/** A broadcast this soon after our own write is most likely its echo; see `handle`. */
 const ECHO_WINDOW_MS = 3000;
 /** Coalesce a burst of edits to one domain into a single refresh. */
 const THROTTLE_MS = 1500;
@@ -76,26 +76,32 @@ export function startLive(revalidate: () => Promise<void> | null): () => void {
     if (BADGE_DOMAINS.has(domain)) requestLayoutRefresh();
   };
 
+  /** Look at `domain` again after `ms`. One timer per domain, so a burst becomes one refresh. */
+  const later = (domain: MutationDomain, ms: number) => {
+    if (trailing.has(domain)) return;
+    trailing.set(
+      domain,
+      window.setTimeout(() => {
+        trailing.delete(domain);
+        handle(domain);
+      }, ms),
+    );
+  };
+
   const handle = (domain: MutationDomain) => {
-    if (Date.now() - lastLocalMutation(domain) < ECHO_WINDOW_MS) return;
+    // Probably our own change coming back, but a message does not say whose it is. Someone else's
+    // write can land in the same window (a student submitting while the teacher saves a grade), so
+    // it is held to the end of the window rather than dropped. The cost is one background refresh
+    // after a save; dropping it left the screen wrong until the next unrelated event.
+    const echoLeft = ECHO_WINDOW_MS - (Date.now() - lastLocalMutation(domain));
+    if (echoLeft > 0) return later(domain, echoLeft);
     // A hidden tab has nothing to show; remember and apply when it comes back.
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       deferredWhileHidden.add(domain);
       return;
     }
-    const since = Date.now() - (lastApplied.get(domain) ?? 0);
-    if (since < THROTTLE_MS) {
-      if (!trailing.has(domain)) {
-        trailing.set(
-          domain,
-          window.setTimeout(() => {
-            trailing.delete(domain);
-            apply(domain);
-          }, THROTTLE_MS - since),
-        );
-      }
-      return;
-    }
+    const throttleLeft = THROTTLE_MS - (Date.now() - (lastApplied.get(domain) ?? 0));
+    if (throttleLeft > 0) return later(domain, throttleLeft);
     apply(domain);
   };
 
