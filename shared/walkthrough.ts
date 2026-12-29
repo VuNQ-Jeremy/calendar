@@ -179,7 +179,7 @@ export const STORIES: TourStory[] = [
       },
       {
         kind: 'check',
-        text: 'Pick a Grade and a Level yourself — both are required, and Save class stays disabled until they are set. The menus are portalled to the page body, so the tour cannot click them for you.',
+        text: 'Pick a Grade and a Level yourself — both are required, and Save class stays disabled until they are set. Books is optional and takes more than one. The menus are portalled to the page body, so the tour cannot click them for you.',
       },
       {
         kind: 'submit',
@@ -668,7 +668,11 @@ export const STORIES: TourStory[] = [
       },
       {
         kind: 'check',
-        text: 'Back on Vocabulary, WALKTHROUGH animals sits under "Not in a book" in the rail. Decks join a curriculum as numbered units (New curriculum, then Import → Into curriculum); there is no per-week attach.',
+        text: 'Back on Vocabulary, WALKTHROUGH animals sits under "Not in a book" in the rail. To put it in a book, press Edit on the deck and choose from Book and unit.',
+      },
+      {
+        kind: 'check',
+        text: 'Pick a book in the rail: its units are listed above the decks. Add unit asks for a number and a name, works without any words, and refuses a number the book already has. Delete any unit you add here.',
       },
       {
         kind: 'check',

@@ -14,10 +14,13 @@ import {
   type ParsedVocabUnit,
   type ParsedVocabWord,
 } from '../../shared/logic/vocab-csv';
-import type { VocabCurriculumRow } from '../../server/services/vocab-curricula.js';
+import type {
+  CurriculumUnitRow,
+  VocabCurriculumRow,
+} from '../../server/services/vocab-curricula.js';
 import type { VocabTopicRow } from '../../server/services/flashcards.js';
 
-const { Button, IconButton, Checkbox, Badge, Tag } = DS;
+const { Button, IconButton, Card, Checkbox, Badge, Tag } = DS;
 
 /**
  * Curriculum management and workbook import for /vocabulary.
@@ -292,6 +295,212 @@ export function CurriculumModal({
         )}
       </div>
       {confirmNode}
+    </Modal>
+  );
+}
+
+/* ── Units of the selected book ──────────────────────────────────────────────────────────────── */
+
+type UnitDraft = { id?: string; unitNo: string; name: string; intoLibrary: boolean };
+
+/**
+ * The unit list under the rail while one book is selected. Separate from the deck grid below it
+ * because a unit need not have a deck: a grammar-only unit is listed here and nowhere else.
+ */
+export function UnitsPanel({
+  book,
+  units,
+  isPlatformAdmin,
+}: {
+  book: VocabCurriculumRow;
+  units: CurriculumUnitRow[];
+  isPlatformAdmin: boolean;
+}) {
+  const { t } = useLang();
+  const fetcher = useFetcher();
+  const [draft, setDraft] = React.useState<UnitDraft | null>(null);
+  const [confirm, confirmNode] = useConfirm();
+
+  const del = async (u: CurriculumUnitRow) => {
+    const ok = await confirm({
+      title: t('vu_delete_q'),
+      message: t('vu_delete_msg', { name: u.name }),
+      confirmLabel: t('delete'),
+      danger: true,
+    });
+    if (!ok) return;
+    const fd = new FormData();
+    fd.set('intent', 'unit-delete');
+    fd.set('id', u.id);
+    fetcher.submit(fd, { action: '/vocabulary', method: 'post' });
+  };
+
+  return (
+    <Card style={{ marginBottom: 16 }}>
+      <div className="m-row" style={{ justifyContent: 'space-between', gap: 8 }}>
+        <strong>{t('vu_title', { name: book.name })}</strong>
+        <Button
+          variant="secondary"
+          size="sm"
+          iconLeft={<MIcon name="plus" size={16} />}
+          onClick={() =>
+            setDraft({
+              unitNo: String(units.reduce((max, u) => Math.max(max, u.unitNo), 0) + 1),
+              name: '',
+              intoLibrary: false,
+            })
+          }
+        >
+          {t('vu_add')}
+        </Button>
+      </div>
+      {units.length ? (
+        <div className="m-stack" style={{ gap: 6, marginTop: 10 }}>
+          {units.map((u) => (
+            <div key={u.id} className="lrow" style={{ alignItems: 'center', gap: 10 }}>
+              <Badge>{t('vc_unit_badge', { n: u.unitNo })}</Badge>
+              <span style={{ flex: 1, minWidth: 0, color: 'var(--text-strong)' }}>
+                {u.name}
+                {book.tenantId === null && u.tenantId === null && (
+                  <span className="m-muted"> · {t('vc_library_badge')}</span>
+                )}
+              </span>
+              <span className="m-muted" style={{ fontSize: 'var(--text-sm)' }}>
+                {t(u.deckCount === 1 ? 'vu_deck_one' : 'vu_decks', { n: u.deckCount })}
+              </span>
+              {(u.tenantId !== null || isPlatformAdmin) && (
+                <div className="lrow__actions">
+                  <IconButton
+                    label={t('edit')}
+                    size="sm"
+                    onClick={() =>
+                      setDraft({
+                        id: u.id,
+                        unitNo: String(u.unitNo),
+                        name: u.name,
+                        intoLibrary: false,
+                      })
+                    }
+                  >
+                    <MIcon name="edit" size={16} />
+                  </IconButton>
+                  <IconButton label={t('delete')} size="sm" onClick={() => del(u)}>
+                    <MIcon name="trash" size={16} />
+                  </IconButton>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="m-muted" style={{ marginBottom: 0 }}>
+          {t('vu_empty')}
+        </p>
+      )}
+      {draft && (
+        <UnitModal
+          book={book}
+          initial={draft}
+          canShare={isPlatformAdmin && book.tenantId === null}
+          onClose={() => setDraft(null)}
+        />
+      )}
+      {confirmNode}
+    </Card>
+  );
+}
+
+function UnitModal({
+  book,
+  initial,
+  canShare,
+  onClose,
+}: {
+  book: VocabCurriculumRow;
+  initial: UnitDraft;
+  /** Platform admin on a shared book: may add a unit every school sees. */
+  canShare: boolean;
+  onClose: () => void;
+}) {
+  const { t } = useLang();
+  const fetcher = useFetcher<{ ok?: boolean; error?: string; errors?: unknown }>();
+  const [d, setD] = React.useState(initial);
+  const no = Number(d.unitNo);
+  const valid = Number.isInteger(no) && no >= 1 && no <= 200 && Boolean(d.name.trim());
+  const done = fetcher.state === 'idle' && fetcher.data?.ok;
+
+  // Waits for the server, unlike most dialogs here: "that number is taken" has to land in the open
+  // form, where the teacher can fix it.
+  React.useEffect(() => {
+    if (done) onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onClose is a fresh arrow every render
+  }, [done]);
+
+  const save = () => {
+    const fd = new FormData();
+    fd.set('intent', d.id ? 'unit-update' : 'unit-create');
+    if (d.id) fd.set('id', d.id);
+    else fd.set('curriculumId', book.id);
+    fd.set('unitNo', d.unitNo);
+    fd.set('name', d.name.trim());
+    if (!d.id && canShare) fd.set('intoLibrary', String(d.intoLibrary));
+    fetcher.submit(fd, { action: '/vocabulary', method: 'post' });
+  };
+
+  const failed = fetcher.state === 'idle' && fetcher.data && !fetcher.data.ok;
+
+  return (
+    <Modal
+      open
+      title={d.id ? t('vu_edit') : t('vu_add')}
+      width={440}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t('cancel')}
+          </Button>
+          <Button variant="primary" onClick={save} disabled={!valid || fetcher.state !== 'idle'}>
+            {t('save')}
+          </Button>
+        </>
+      }
+    >
+      <div className="m-stack">
+        <div className="mochi-field">
+          <label className="mochi-field__label">{t('vu_number')}</label>
+          <input
+            className="mochi-input"
+            type="number"
+            min={1}
+            max={200}
+            value={d.unitNo}
+            onChange={(e) => setD((x) => ({ ...x, unitNo: e.target.value }))}
+          />
+        </div>
+        <div className="mochi-field">
+          <label className="mochi-field__label">{t('vu_name')}</label>
+          <input
+            className="mochi-input"
+            autoFocus
+            maxLength={200}
+            value={d.name}
+            onChange={(e) => setD((x) => ({ ...x, name: e.target.value }))}
+          />
+        </div>
+        {!d.id && canShare && (
+          <Checkbox
+            checked={d.intoLibrary}
+            onChange={() => setD((x) => ({ ...x, intoLibrary: !x.intoLibrary }))}
+            label={t('vc_into_library')}
+          />
+        )}
+        {failed && (
+          <p role="alert" style={{ color: 'var(--danger)', margin: 0 }}>
+            {t(fetcher.data?.error === 'unit_exists' ? 'vu_err_exists' : 'vu_err_save')}
+          </p>
+        )}
+      </div>
     </Modal>
   );
 }

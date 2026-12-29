@@ -99,6 +99,9 @@ INSERT INTO flashcard_topics (id, tenant_id, name, slug, description, color, cre
 -- Curriculum spine (migration 0047). Decks reference it ON DELETE SET NULL, so it does not cascade
 -- off the topic wipe above and has to be explicit. Ordered after flashcard_topics so the decks are
 -- already gone and the SET NULL has nothing to do.
+-- Units and class links (migration 0058) cascade from the books, but are spelled out like the rest.
+DELETE FROM class_curricula;
+DELETE FROM curriculum_units;
 DELETE FROM vocab_curricula;
 DELETE FROM session_previews;
 DELETE FROM event_materials;

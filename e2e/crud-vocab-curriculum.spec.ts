@@ -181,6 +181,128 @@ test.describe('CRUD: vocabulary curriculum', () => {
     await gone;
   });
 
+  test('units: add, refuse a taken number, renumber, attach a deck, delete', async ({ page }) => {
+    const k = ui(page);
+    const stamp = Date.now();
+    const book = `E2E units book ${stamp}`;
+    const deckName = `E2E unit deck ${stamp}`;
+    await makeCurriculum(page, book);
+    await page.getByText(book, { exact: false }).click();
+    await expect(page.getByText('No units yet.', { exact: false })).toBeVisible();
+
+    const row = (name: string) => page.locator('.lrow', { hasText: name });
+    const addUnit = async (no: string, name: string) => {
+      await page.getByRole('button', { name: 'Add unit' }).click();
+      await k.dlg.locator('.mochi-field', { hasText: 'Unit number' }).locator('input').fill(no);
+      await k.textIn('Unit name').fill(name);
+      const post = k.posted('/vocabulary');
+      await k.submit().click();
+      await post;
+    };
+
+    // A unit needs no words: this one is grammar only.
+    await addUnit('1', 'E2E Grammar only');
+    await expect(row('E2E Grammar only')).toContainText('Unit 1');
+    await expect(row('E2E Grammar only')).toContainText('0 decks');
+
+    // The same number again is refused inside the open dialog, and can be fixed there.
+    await page.getByRole('button', { name: 'Add unit' }).click();
+    const noField = k.dlg.locator('.mochi-field', { hasText: 'Unit number' }).locator('input');
+    await expect(noField).toHaveValue('2');
+    await noField.fill('1');
+    await k.textIn('Unit name').fill('E2E Second');
+    await k.submit().click();
+    await expect(page.getByText('This book already has a unit with that number.')).toBeVisible();
+    await noField.fill('2');
+    let post = k.posted('/vocabulary');
+    await k.submit().click();
+    await post;
+    await expect(row('E2E Second')).toContainText('Unit 2');
+
+    // Renumber.
+    await row('E2E Second').getByRole('button', { name: 'Edit' }).click();
+    await noField.fill('7');
+    post = k.posted('/vocabulary');
+    await k.submit().click();
+    await post;
+    await expect(row('E2E Second')).toContainText('Unit 7');
+
+    // A new deck joins the unit from its own dialog, and the unit counts it.
+    await page.getByRole('button', { name: 'New topic' }).click();
+    await k.textIn('Topic name').fill(deckName);
+    await k.pickSel('Book and unit', `${book} · Unit 7 · E2E Second`);
+    post = k.posted('/vocabulary');
+    await k.submit().click();
+    await post;
+    await expect(row('E2E Second')).toContainText('1 deck');
+
+    // Deleting the unit keeps the deck.
+    await row('E2E Second').getByRole('button', { name: 'Delete' }).click();
+    post = k.posted('/vocabulary');
+    await k.confirmDanger('Delete this unit?').click();
+    await post;
+    await expect(row('E2E Second')).toHaveCount(0);
+    await page.getByText('Not in a book', { exact: true }).click();
+    const deck = page.locator('.mochi-card', { hasText: deckName });
+    await expect(deck).toBeVisible();
+
+    // Clean up the deck, then the book (its remaining unit goes with it).
+    await deck.getByRole('button', { name: 'Delete' }).click();
+    post = k.posted('/vocabulary');
+    await k.confirmDanger('Delete topic').click();
+    await post;
+    await page
+      .locator('span.m-row', { hasText: book })
+      .getByRole('button', { name: 'Edit' })
+      .click();
+    await k.dlg.getByRole('button', { name: 'Delete', exact: true }).click();
+    post = k.posted('/vocabulary');
+    await k.confirmDanger('Delete this curriculum?').click();
+    await post;
+  });
+
+  test('a class can use two books at once', async ({ page }) => {
+    const k = ui(page);
+    const stamp = Date.now();
+    const books = [`E2E book A ${stamp}`, `E2E book B ${stamp}`];
+    const cls = `E2E books class ${stamp}`;
+    for (const b of books) await makeCurriculum(page, b);
+
+    await page.goto('/classes');
+    await page.getByRole('button', { name: 'New class' }).click();
+    await k.textIn('Class name').fill(cls);
+    await k.pickSel('Grade', 'Khối 9');
+    await k.pickSel('Level', 'Cơ bản');
+    for (const b of books) await k.dlg.getByRole('button', { name: b }).click();
+    let post = k.posted('/classes');
+    await k.dlg.getByRole('button', { name: 'Save class' }).click();
+    await post;
+
+    // Reopen: both survived the round trip.
+    const card = page.locator('.mochi-card', { hasText: cls });
+    await card.getByRole('button', { name: 'Edit' }).click();
+    for (const b of books) {
+      await expect(k.dlg.getByRole('button', { name: b })).toHaveAttribute('aria-pressed', 'true');
+    }
+    await k.dlg.getByRole('button', { name: 'Cancel' }).click();
+
+    await card.getByRole('button', { name: 'Delete' }).click();
+    post = k.posted('/classes');
+    await k.confirmDanger('Delete class?').click();
+    await post;
+    await page.goto('/vocabulary');
+    for (const b of books) {
+      await page
+        .locator('span.m-row', { hasText: b })
+        .getByRole('button', { name: 'Edit' })
+        .click();
+      await k.dlg.getByRole('button', { name: 'Delete', exact: true }).click();
+      post = k.posted('/vocabulary');
+      await k.confirmDanger('Delete this curriculum?').click();
+      await post;
+    }
+  });
+
   test('import: a file with no word column is refused before any POST', async ({ page }) => {
     const k = ui(page);
     const name = `E2E bad header ${Date.now()}`;

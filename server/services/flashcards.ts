@@ -378,7 +378,7 @@ export async function getTopicBySlug(db: TenantDb, slugOrId: string): Promise<To
   return { id: r.id, name: r.name, slug: r.slug, description: r.description, color: r.color };
 }
 
-export async function createTopic(db: TenantDb, input: FlashcardTopicInput): Promise<void> {
+export async function createTopic(db: TenantDb, input: FlashcardTopicInput): Promise<string> {
   const id = crypto.randomUUID();
   const slug = await uniqueSlug(db, slugify(input.name));
   await db.insert(flashcardTopics).values({
@@ -390,6 +390,7 @@ export async function createTopic(db: TenantDb, input: FlashcardTopicInput): Pro
     createdAt: new Date().toISOString(),
   });
   recordCreate('flashcard', id, { name: input.name, slug, color: input.color });
+  return id;
 }
 
 /**

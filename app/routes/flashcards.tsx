@@ -21,7 +21,7 @@ import {
   VocabAssignmentInput,
   VocabCurriculumInput,
   VocabImportInput,
-  VocabUnitInput,
+  CurriculumUnitInput,
   parsePatch,
 } from '../../shared/schemas';
 import { plantView, monthOfVn } from '../../shared/logic/garden';
@@ -167,6 +167,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     tuiMu,
     curricula,
     units,
+    curriculumUnits,
     vocabTopics,
     gradeLevels,
     ladder,
@@ -178,6 +179,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     // list, and the tables have shipped, so a failure here is a real fault worth seeing.
     curriculaSvc.list(db),
     curriculaSvc.unitsByTopic(db),
+    curriculaSvc.listUnits(db),
     flashcardsSvc.listVocabTopics(db),
     // `db.raw`: khối is global since 0049, so the service takes a plain Db and there is no fence.
     gradeLevelsSvc.list(db.raw),
@@ -194,8 +196,10 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     review,
     tuiMu,
     curricula,
-    /** `topicId -> { curriculumId, unitNo }` for every deck that is filed as a unit. */
+    /** `topicId -> { unitId, curriculumId, unitNo }` for every deck that belongs to a unit. */
     units,
+    /** Every unit of every visible book, with or without decks. */
+    curriculumUnits,
     /** The global tag catalog, for the word dialog and the import review screen. */
     vocabTopics,
     /** Global khối, for the curriculum dialog's grade picker. */
@@ -276,6 +280,8 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
    * shared library" visible at the route, which is where a reviewer looks.
    */
 
+  const tier = { isPlatformAdmin: staff.isPlatformAdmin };
+
   if (intent === 'curriculum-create') {
     const parsed = VocabCurriculumInput.safeParse(raw);
     if (!parsed.success) return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
@@ -300,13 +306,35 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
     return { ok: true };
   }
 
-  /** File one deck as unit N of a curriculum, or unfile it with an empty `curriculumId`. */
-  if (intent === 'unit-attach') {
-    if (!id) return Response.json({ error: 'missing id' }, { status: 400 });
-    const parsed = VocabUnitInput.safeParse(raw);
-    if (!parsed.success) return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
-    await curriculaSvc.setUnit(db, id, parsed.data);
-    return { ok: true };
+  // The service refuses by throwing a Response. Caught and RETURNED here so the open dialog can show
+  // "that number is taken" instead of the whole page falling to the error boundary.
+  if (intent === 'unit-create' || intent === 'unit-update' || intent === 'unit-delete') {
+    try {
+      if (intent === 'unit-create') {
+        const parsed = CurriculumUnitInput.safeParse(raw);
+        if (!parsed.success) {
+          return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
+        }
+        const unitId = await curriculaSvc.createUnit(db, parsed.data, {
+          ...tier,
+          intoLibrary: raw.intoLibrary === 'true',
+        });
+        return { ok: true, id: unitId };
+      }
+      if (!id) return Response.json({ error: 'missing id' }, { status: 400 });
+      if (intent === 'unit-delete') {
+        await curriculaSvc.removeUnit(db, id, tier);
+        return { ok: true };
+      }
+      const parsed = CurriculumUnitInput.omit({ curriculumId: true }).safeParse(raw);
+      if (!parsed.success)
+        return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
+      await curriculaSvc.updateUnit(db, id, parsed.data, tier);
+      return { ok: true };
+    } catch (err) {
+      if (err instanceof Response) return err;
+      throw err;
+    }
   }
 
   /**
@@ -347,7 +375,8 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
   if (intent === 'create') {
     const parsed = FlashcardTopicInput.safeParse(raw);
     if (!parsed.success) return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
-    await flashcardsSvc.createTopic(db, parsed.data);
+    const topicId = await flashcardsSvc.createTopic(db, parsed.data);
+    if (raw.unitId) await curriculaSvc.setUnit(db, topicId, String(raw.unitId), tier);
     return { ok: true };
   }
 
@@ -377,6 +406,10 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
     await flashcardsSvc.updateTopic(db, id, parsed.data, {
       isPlatformAdmin: staff.isPlatformAdmin,
     });
+    // Sent only when the picker changed, so an ordinary rename never rewrites the link.
+    if (raw.unitId !== undefined) {
+      await curriculaSvc.setUnit(db, id, String(raw.unitId) || null, tier);
+    }
     return { ok: true };
   }
 

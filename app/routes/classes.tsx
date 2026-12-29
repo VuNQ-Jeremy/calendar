@@ -16,6 +16,7 @@ import * as testsSvc from '../../server/services/tests';
 import * as levelsSvc from '../../server/services/grade-levels';
 import * as classLevelsSvc from '../../server/services/class-levels';
 import * as subjectsSvc from '../../server/services/subjects';
+import * as curriculaSvc from '../../server/services/vocab-curricula';
 import { ClassInput, parsePatch } from '../../shared/schemas';
 import { K, swrLoad, invalidateAfterMutation } from '../../src/lib/route-cache.js';
 import { withLiveAction } from '../../server/live';
@@ -24,17 +25,27 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const env = context.get(cloudflareCtx).env;
   const user = await requireStaff(request, env);
   const db = tenantDbFor(env, user);
-  const [classes, students, materials, classMaterials, tests, gradeLevels, classLevels, subjects] =
-    await Promise.all([
-      classesSvc.list(db),
-      peopleSvc.listStudents(db),
-      materialsSvc.list(db),
-      classMaterialsSvc.listAll(db),
-      testsSvc.list(db),
-      levelsSvc.list(db.raw),
-      classLevelsSvc.list(db),
-      subjectsSvc.list(db),
-    ]);
+  const [
+    classes,
+    students,
+    materials,
+    classMaterials,
+    tests,
+    gradeLevels,
+    classLevels,
+    subjects,
+    curricula,
+  ] = await Promise.all([
+    classesSvc.list(db),
+    peopleSvc.listStudents(db),
+    materialsSvc.list(db),
+    classMaterialsSvc.listAll(db),
+    testsSvc.list(db),
+    levelsSvc.list(db.raw),
+    classLevelsSvc.list(db),
+    subjectsSvc.list(db),
+    curriculaSvc.list(db),
+  ]);
   return {
     classes,
     students,
@@ -44,6 +55,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     gradeLevels,
     classLevels,
     subjects,
+    curricula,
   };
 }
 
@@ -71,6 +83,8 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
     ...Object.fromEntries(formData),
     studentIds: studentIdsRaw ? (JSON.parse(studentIdsRaw) as string[]) : [],
   };
+  const curriculumIdsRaw = formData.get('curriculumIds') as string | null;
+  if (curriculumIdsRaw) raw.curriculumIds = JSON.parse(curriculumIdsRaw) as string[];
   // An unset cohort dropdown posts '' — store it as a real NULL so the class is simply
   // excluded from cohort rankings rather than pointing at a level id of ''.
   if (raw.subjectId === '') raw.subjectId = null;

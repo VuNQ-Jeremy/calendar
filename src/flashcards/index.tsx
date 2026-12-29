@@ -20,11 +20,15 @@ import type {
   StudentGardenData,
 } from '../garden/garden-widget.jsx';
 import type { FlashcardTopicRow, VocabTopicRow } from '../../server/services/flashcards.js';
-import type { VocabCurriculumRow } from '../../server/services/vocab-curricula.js';
+import type {
+  CurriculumUnitRow,
+  VocabCurriculumRow,
+} from '../../server/services/vocab-curricula.js';
 import {
   CurriculumImportModal,
   CurriculumModal,
   CurriculumRail,
+  UnitsPanel,
   draftOf,
   emptyCurriculum,
   type CurriculumDraft,
@@ -42,8 +46,9 @@ const DANGER = colorOf('rose');
 type LoaderData = {
   topics: FlashcardTopicRow[];
   curricula: VocabCurriculumRow[];
-  /** `topicId -> { curriculumId, unitNo }` for every deck filed as a unit. */
-  units: Record<string, { curriculumId: string; unitNo: number | null }>;
+  /** `topicId -> { unitId, curriculumId, unitNo }` for every deck that belongs to a unit. */
+  units: Record<string, { unitId: string; curriculumId: string; unitNo: number }>;
+  curriculumUnits: CurriculumUnitRow[];
   vocabTopics: VocabTopicRow[];
   gradeLevels: { id: string; name: string; active: boolean }[];
   isPlatformAdmin: boolean;
@@ -191,6 +196,8 @@ interface TopicDraft {
   name: string;
   description: string;
   color: string;
+  /** '' = not in a book. */
+  unitId: string;
 }
 
 export function FlashcardTopicsScreen() {
@@ -198,6 +205,7 @@ export function FlashcardTopicsScreen() {
     topics,
     curricula,
     units,
+    curriculumUnits,
     vocabTopics,
     gradeLevels,
     isPlatformAdmin,
@@ -227,6 +235,7 @@ export function FlashcardTopicsScreen() {
     curricula.forEach((c, i) => m.set(c.id, i));
     return m;
   }, [curricula]);
+  const railBook = rail.kind === 'curriculum' ? curricula.find((c) => c.id === rail.id) : undefined;
   const [curriculumModal, setCurriculumModal] = React.useState<CurriculumDraft | null>(null);
   const [importing, setImporting] = React.useState(false);
   const [assigning, setAssigning] = React.useState<{
@@ -266,6 +275,9 @@ export function FlashcardTopicsScreen() {
     fd.set('name', f.name);
     fd.set('description', f.description);
     fd.set('color', f.color);
+    // Only when it changed — see the route's 'update' intent.
+    const was = f.id ? (units[f.id]?.unitId ?? '') : '';
+    if (f.unitId !== was) fd.set('unitId', f.unitId);
     fetcher.submit(fd, { method: 'post' });
     setModal(null);
   };
@@ -348,7 +360,7 @@ export function FlashcardTopicsScreen() {
               <FBtn
                 variant="primary"
                 iconLeft={<MIcon name="plus" size={18} />}
-                onClick={() => setModal({ name: '', description: '', color: 'violet' })}
+                onClick={() => setModal({ name: '', description: '', color: 'violet', unitId: '' })}
               >
                 {t('fc_new_topic')}
               </FBtn>
@@ -367,6 +379,14 @@ export function FlashcardTopicsScreen() {
         onEdit={(c) => setCurriculumModal(draftOf(c))}
         onImport={() => setImporting(true)}
       />
+      {isStaff && railBook && (
+        <UnitsPanel
+          key={railBook.id}
+          book={railBook}
+          units={curriculumUnits.filter((u) => u.curriculumId === railBook.id)}
+          isPlatformAdmin={isPlatformAdmin}
+        />
+      )}
       <PvpBattleCard
         joinCode={joinCode}
         setJoinCode={setJoinCode}
@@ -425,7 +445,7 @@ export function FlashcardTopicsScreen() {
                 cmp(
                   bookRank.get(ua.curriculumId) ?? Infinity,
                   bookRank.get(ub.curriculumId) ?? Infinity,
-                ) || cmp(ua.unitNo ?? Infinity, ub.unitNo ?? Infinity)
+                ) || cmp(ua.unitNo, ub.unitNo)
               );
             })
             .map((topic) => {
@@ -501,6 +521,7 @@ export function FlashcardTopicsScreen() {
                             name: topic.name,
                             description: topic.description ?? '',
                             color: topic.color,
+                            unitId: units[topic.id]?.unitId ?? '',
                           });
                         }}
                       >
@@ -542,6 +563,8 @@ export function FlashcardTopicsScreen() {
           setDraft={setModal}
           onClose={() => setModal(null)}
           onSave={save}
+          curricula={curricula}
+          curriculumUnits={curriculumUnits}
         />
       )}
       {generating && <GenerateTopicModal fetcher={fetcher} onClose={() => setGenerating(false)} />}
@@ -778,9 +801,18 @@ interface TopicModalProps {
   setDraft: React.Dispatch<React.SetStateAction<TopicDraft | null>>;
   onClose: () => void;
   onSave: (f: TopicDraft) => void;
+  curricula: VocabCurriculumRow[];
+  curriculumUnits: CurriculumUnitRow[];
 }
 
-function TopicModal({ draft, setDraft, onClose, onSave }: TopicModalProps) {
+function TopicModal({
+  draft,
+  setDraft,
+  onClose,
+  onSave,
+  curricula,
+  curriculumUnits,
+}: TopicModalProps) {
   const { t } = useLang();
   const set = <K extends keyof TopicDraft>(k: K, v: TopicDraft[K]) =>
     setDraft((d) => (d ? { ...d, [k]: v } : d));
@@ -817,6 +849,24 @@ function TopicModal({ draft, setDraft, onClose, onSave }: TopicModalProps) {
           onChange={(e) => set('description', e.target.value)}
         />
       </div>
+      {curriculumUnits.length > 0 && (
+        <MSelect
+          label={t('vu_deck_unit')}
+          value={draft.unitId}
+          onChange={(v: string) => set('unitId', v)}
+          options={[
+            { value: '', label: t('vc_freestanding') },
+            ...curricula.flatMap((c) =>
+              curriculumUnits
+                .filter((u) => u.curriculumId === c.id)
+                .map((u) => ({
+                  value: u.id,
+                  label: `${c.name} · ${t('vc_unit_badge', { n: u.unitNo })} · ${u.name}`,
+                })),
+            ),
+          ]}
+        />
+      )}
       <ColorPicker label={t('color')} value={draft.color} onChange={(v) => set('color', v)} />
     </Modal>
   );

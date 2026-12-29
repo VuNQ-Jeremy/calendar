@@ -89,6 +89,8 @@ export const ClassInput = z.object({
   gradeLevelId: z.string().nullish(),
   classLevelId: z.string().nullish(),
   studentIds: z.array(z.string()).default([]),
+  /** Books the class uses. Optional, no default: an older phone build that omits it must not clear them. */
+  curriculumIds: z.array(z.string()).max(50).optional(),
 });
 export type ClassInput = z.infer<typeof ClassInput>;
 
@@ -386,18 +388,13 @@ export const VocabCurriculumInput = z.object({
 });
 export type VocabCurriculumInput = z.infer<typeof VocabCurriculumInput>;
 
-/**
- * File a deck as unit N of a curriculum, or unfile it. Both fields clear together: a unit number
- * without a curriculum means nothing, so `curriculumId: null` drops `unitNo` too in the service.
- */
-export const VocabUnitInput = z.object({
-  curriculumId: z
-    .string()
-    .nullish()
-    .transform((v) => (v == null || v === '' ? null : v)),
-  unitNo: z.coerce.number().int().min(1).max(200).nullish(),
+/** A unit of a book. `curriculumId` is fixed at creation: a unit never moves between books. */
+export const CurriculumUnitInput = z.object({
+  curriculumId: z.string().min(1),
+  unitNo: z.coerce.number().int().min(1).max(200),
+  name: z.string().trim().min(1).max(200),
 });
-export type VocabUnitInput = z.infer<typeof VocabUnitInput>;
+export type CurriculumUnitInput = z.infer<typeof CurriculumUnitInput>;
 
 /** One unit of a workbook import: its number, its title, and the words parsed out of its table. */
 export const VocabImportUnit = z.object({

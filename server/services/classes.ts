@@ -1,6 +1,13 @@
 import { asc, eq, inArray } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-import { classes, classStudents, events, students } from '../db/schema';
+import {
+  classCurricula,
+  classes,
+  classStudents,
+  events,
+  students,
+  vocabCurricula,
+} from '../db/schema';
 import * as subjectsSvc from './subjects';
 import { chunk, rowsPerStatement, type TenantDb } from '../db';
 import type { ClassInput } from '../../shared/schemas';
@@ -50,6 +57,8 @@ export type ClassRow = {
   gradeLevelId: string | null;
   classLevelId: string | null;
   studentIds: string[];
+  /** Books the class is taught from; see migrations/0058. */
+  curriculumIds: string[];
 };
 
 export type ClassLite = {
@@ -64,6 +73,7 @@ export type ClassLite = {
 function assembleClass(
   cls: typeof classes.$inferSelect,
   csRows: (typeof classStudents.$inferSelect)[],
+  ccRows: (typeof classCurricula.$inferSelect)[],
 ): ClassRow {
   return {
     id: cls.id,
@@ -74,15 +84,17 @@ function assembleClass(
     gradeLevelId: cls.gradeLevelId,
     classLevelId: cls.classLevelId,
     studentIds: csRows.filter((cs) => cs.classId === cls.id).map((cs) => cs.studentId),
+    curriculumIds: ccRows.filter((cc) => cc.classId === cls.id).map((cc) => cc.curriculumId),
   };
 }
 
 export async function list(db: TenantDb): Promise<ClassRow[]> {
-  const [clsRows, csRows] = await db.batch([
+  const [clsRows, csRows, ccRows] = await db.batch([
     db.raw.select().from(classes).where(db.own(classes)),
     db.raw.select().from(classStudents).where(db.own(classStudents)),
+    db.raw.select().from(classCurricula).where(db.own(classCurricula)),
   ]);
-  return clsRows.map((c) => assembleClass(c, csRows));
+  return clsRows.map((c) => assembleClass(c, csRows, ccRows));
 }
 
 export async function listLite(db: TenantDb): Promise<ClassLite[]> {
@@ -116,7 +128,7 @@ export async function listRosterNames(
 }
 
 export async function get(db: TenantDb, id: string): Promise<ClassRow | null> {
-  const [clsRows, csRows] = await db.batch([
+  const [clsRows, csRows, ccRows] = await db.batch([
     db.raw
       .select()
       .from(classes)
@@ -125,9 +137,23 @@ export async function get(db: TenantDb, id: string): Promise<ClassRow | null> {
       .select()
       .from(classStudents)
       .where(db.own(classStudents, eq(classStudents.classId, id))),
+    db.raw
+      .select()
+      .from(classCurricula)
+      .where(db.own(classCurricula, eq(classCurricula.classId, id))),
   ]);
   if (!clsRows[0]) return null;
-  return assembleClass(clsRows[0], csRows);
+  return assembleClass(clsRows[0], csRows, ccRows);
+}
+
+/** Keep only books this school can see: a foreign id would link the class to another school's row. */
+async function visibleCurricula(db: TenantDb, ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const rows = await db.raw
+    .select({ id: vocabCurricula.id })
+    .from(vocabCurricula)
+    .where(db.pool(vocabCurricula, inArray(vocabCurricula.id, [...new Set(ids)])));
+  return rows.map((r) => r.id);
 }
 
 export async function create(db: TenantDb, input: ClassInput): Promise<ClassRow> {
@@ -153,6 +179,16 @@ export async function create(db: TenantDb, input: ClassInput): Promise<ClassRow>
         db.insert(classStudents).values(part.map((sid) => ({ classId: id, studentId: sid }))),
       );
     }
+  }
+
+  // At most 50 books (ClassInput), so two chunks at worst.
+  for (const part of chunk(
+    await visibleCurricula(db, input.curriculumIds ?? []),
+    rowsPerStatement(3),
+  )) {
+    ops.push(
+      db.insert(classCurricula).values(part.map((curriculumId) => ({ classId: id, curriculumId }))),
+    );
   }
 
   if (ops.length > 0) await db.batch(ops as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
@@ -189,6 +225,18 @@ export async function update(
           db.insert(classStudents).values(part.map((sid) => ({ classId: id, studentId: sid }))),
         );
       }
+    }
+  }
+
+  if (input.curriculumIds !== undefined) {
+    const books = await visibleCurricula(db, input.curriculumIds);
+    ops.push(db.delete(classCurricula, eq(classCurricula.classId, id)));
+    for (const part of chunk(books, rowsPerStatement(3))) {
+      ops.push(
+        db
+          .insert(classCurricula)
+          .values(part.map((curriculumId) => ({ classId: id, curriculumId }))),
+      );
     }
   }
 

@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0389 — 2026-12-29
+Units are now managed inside each book: add, rename, renumber or delete them, with or without words. A class can use several books.
+
 ## v0.0388 — 2026-12-28
 Design spec: admin-managed behavior types with points per type (no app change yet)
 

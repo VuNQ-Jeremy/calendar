@@ -15,6 +15,7 @@ import type { TestRow } from '../../server/services/tests.js';
 import type { GradeLevelRow } from '../../server/services/grade-levels.js';
 import type { ClassLevelRow } from '../../server/services/class-levels.js';
 import type { SubjectRow } from '../../server/services/subjects.js';
+import type { VocabCurriculumRow } from '../../server/services/vocab-curricula.js';
 
 const { Card: MC, Button: MBtn, IconButton: MIB, Tag: MTag, Avatar: MAv } = DS;
 
@@ -28,6 +29,7 @@ interface ClassesLoaderData {
   gradeLevels: GradeLevelRow[];
   classLevels: ClassLevelRow[];
   subjects: SubjectRow[];
+  curricula: VocabCurriculumRow[];
 }
 
 type ClassDraft = {
@@ -38,6 +40,7 @@ type ClassDraft = {
   gradeLevelId?: string | null;
   classLevelId?: string | null;
   studentIds: string[];
+  curriculumIds: string[];
 };
 
 export function ClassesScreen() {
@@ -50,6 +53,7 @@ export function ClassesScreen() {
     gradeLevels,
     classLevels,
     subjects,
+    curricula,
   } = useLoaderData() as ClassesLoaderData;
   const fetcher = useFetcher();
   const { t } = useLang();
@@ -79,6 +83,7 @@ export function ClassesScreen() {
       gradeLevelId: null,
       classLevelId: null,
       studentIds: [],
+      curriculumIds: [],
     });
 
   const save = (f: ClassDraft) => {
@@ -92,6 +97,7 @@ export function ClassesScreen() {
     fd.set('gradeLevelId', f.gradeLevelId ?? '');
     fd.set('classLevelId', f.classLevelId ?? '');
     fd.set('studentIds', JSON.stringify(f.studentIds || []));
+    fd.set('curriculumIds', JSON.stringify(f.curriculumIds || []));
     fetcher.submit(fd, { action: '/classes', method: 'post' });
     setModal(null);
   };
@@ -200,6 +206,7 @@ export function ClassesScreen() {
           gradeLevels={gradeLevels}
           classLevels={classLevels}
           subjects={subjects}
+          curricula={curricula}
         />
       )}
       {detail && (
@@ -209,6 +216,7 @@ export function ClassesScreen() {
           gradeName={gradeName.get(detail.gradeLevelId ?? '')}
           levelName={levelName.get(detail.classLevelId ?? '')}
           subjectName={subjectName.get(detail.subjectId ?? '')}
+          books={curricula.filter((c) => detail.curriculumIds.includes(c.id))}
           students={students}
           materials={materials}
           classMaterials={classMaterials}
@@ -232,6 +240,7 @@ interface ClassDetailModalProps {
   gradeName?: string;
   levelName?: string;
   subjectName?: string;
+  books: VocabCurriculumRow[];
   students: StudentRow[];
   materials: MaterialRow[];
   classMaterials: { classId: string; materialId: string }[];
@@ -246,6 +255,7 @@ function ClassDetailModal({
   gradeName,
   levelName,
   subjectName,
+  books,
   students,
   materials,
   classMaterials,
@@ -343,6 +353,11 @@ function ClassDetailModal({
         {subjectName && <MTag color={cls.color}>{subjectName}</MTag>}
         {gradeName && <MTag color="blue">{gradeName}</MTag>}
         {levelName && <MTag color="violet">{levelName}</MTag>}
+        {books.map((b) => (
+          <MTag key={b.id} color="orange">
+            {b.name}
+          </MTag>
+        ))}
       </div>
       <div className="m-row" style={{ gap: 10, marginBottom: 20 }}>
         {Stat('users', t('stat_students'), roster.length)}
@@ -426,6 +441,7 @@ interface ClassModalProps {
   gradeLevels: GradeLevelRow[];
   classLevels: ClassLevelRow[];
   subjects: SubjectRow[];
+  curricula: VocabCurriculumRow[];
 }
 
 function ClassModal({
@@ -437,6 +453,7 @@ function ClassModal({
   gradeLevels,
   classLevels,
   subjects,
+  curricula,
 }: ClassModalProps) {
   const { t } = useLang();
   // Both halves of the cohort are required going forward. Legacy classes stored NULLs, so
@@ -444,6 +461,21 @@ function ClassModal({
   const cohortSet = Boolean(draft.gradeLevelId && draft.classLevelId);
   const set = <K extends keyof ClassDraft>(k: K, v: ClassDraft[K]) =>
     setDraft((d) => (d ? { ...d, [k]: v } : d));
+  // The books of the class's khối, plus books filed under no grade. One already chosen stays listed
+  // whatever the grade says, so changing khối never hides a selection that would still be saved.
+  const books = curricula.filter(
+    (c) =>
+      draft.curriculumIds.includes(c.id) ||
+      (c.active &&
+        (!draft.gradeLevelId || !c.gradeLevelId || c.gradeLevelId === draft.gradeLevelId)),
+  );
+  const toggleBook = (id: string) =>
+    set(
+      'curriculumIds',
+      draft.curriculumIds.includes(id)
+        ? draft.curriculumIds.filter((x) => x !== id)
+        : [...draft.curriculumIds, id],
+    );
   const toggleStudent = (id: string) =>
     set(
       'studentIds',
@@ -520,6 +552,48 @@ function ClassModal({
       </div>
       <div className="m-grid cols-2" style={{ gap: 14 }}>
         <ColorPicker label={t('color')} value={draft.color} onChange={(v) => set('color', v)} />
+      </div>
+      <div className="mochi-field">
+        <label className="mochi-field__label">{t('cls_books')}</label>
+        {books.length ? (
+          <div className="m-row m-row--wrap" style={{ gap: 8 }}>
+            {books.map((c) => {
+              const on = draft.curriculumIds.includes(c.id);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleBook(c.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '8px 12px',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1.5px solid',
+                    borderColor: on ? 'var(--brand)' : 'var(--border-subtle)',
+                    background: on ? 'var(--brand-soft)' : 'var(--surface-card)',
+                    color: 'var(--text-strong)',
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                    fontSize: 'var(--text-sm)',
+                    fontWeight: 700,
+                  }}
+                >
+                  {c.name}
+                  {on && (
+                    <MIcon name="check" size={16} style={{ color: 'var(--brand-soft-ink)' }} />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="m-muted" style={{ margin: 0 }}>
+            {t('cls_no_books')}
+          </p>
+        )}
       </div>
       <hr className="divider" />
       <label className="mochi-field__label">

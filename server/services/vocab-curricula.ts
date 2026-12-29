@@ -1,8 +1,18 @@
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-import { flashcardTopics, flashcardWords, vocabCurricula, vocabWordTopics } from '../db/schema';
+import {
+  curriculumUnits,
+  flashcardTopics,
+  flashcardWords,
+  vocabCurricula,
+  vocabWordTopics,
+} from '../db/schema';
 import { chunk, rowsPerStatement, type TenantDb } from '../db/index';
-import type { VocabCurriculumInput, VocabImportUnit, VocabUnitInput } from '../../shared/schemas';
+import type {
+  CurriculumUnitInput,
+  VocabCurriculumInput,
+  VocabImportUnit,
+} from '../../shared/schemas';
 import { record, recordCreate } from './audit';
 
 /**
@@ -13,10 +23,9 @@ import { record, recordCreate } from './audit';
  * `pool`, writes check ownership first, because "can see it" and "may edit it" are different
  * questions — a library row is visible to everyone and editable only by a platform admin.
  *
- * A unit IS a deck (`flashcardTopics.curriculumId` + `.unitNo`). There is no separate units table:
- * everything downstream keys on a deck's id — the thirteen games, `vocab_assignments`, the garden's
- * `ref_id`s, `flashcard_mastery`, the mobile offline bundle — so a level above the deck would repoint
- * all of them for nothing a teacher can see.
+ * A unit is a row of its own (`curriculumUnits`, since 0058) and decks hang off it through
+ * `flashcardTopics.unitId`. Everything downstream — games, homework, garden, mastery, the mobile
+ * bundle — still keys on the deck's id and knows nothing about units.
  */
 
 export type VocabCurriculumRow = {
@@ -86,14 +95,14 @@ export async function list(db: TenantDb): Promise<VocabCurriculumRow[]> {
       active: vocabCurricula.active,
       sortOrder: vocabCurricula.sortOrder,
       createdAt: vocabCurricula.createdAt,
-      unitCount: sql<number>`count(${flashcardTopics.id})`,
+      unitCount: sql<number>`count(${curriculumUnits.id})`,
     })
     .from(vocabCurricula)
-    // A LEFT JOIN so a book with no units yet still lists. The deck side is pool-fenced too: a
+    // A LEFT JOIN so a book with no units yet still lists. The unit side is pool-fenced too: a
     // library curriculum must not report another school's units in its count.
     .leftJoin(
-      flashcardTopics,
-      and(eq(flashcardTopics.curriculumId, vocabCurricula.id), db.pool(flashcardTopics)),
+      curriculumUnits,
+      and(eq(curriculumUnits.curriculumId, vocabCurricula.id), db.pool(curriculumUnits)),
     )
     .where(db.pool(vocabCurricula))
     .groupBy(vocabCurricula.id)
@@ -189,42 +198,169 @@ export async function remove(
 ): Promise<void> {
   await assertWritable(db, id, opts.isPlatformAdmin);
   record({ action: 'delete', entityType: 'vocab_curriculum', entityId: id });
-  // Decks survive with `curriculum_id` set to NULL by the FK — they stop being numbered units and
-  // become free-standing decks again, which is far kinder than cascading a book's worth of words.
+  // The book's units cascade away; their decks survive with `unit_id` set to NULL by the FK and
+  // become free-standing again, which is far kinder than cascading a book's worth of words.
   // tenant-unscoped: two-tier pool row; `assertWritable` is the fence.
   await db.raw.delete(vocabCurricula).where(eq(vocabCurricula.id, id));
 }
 
-/** File a deck as unit N of a curriculum, or unfile it. */
-export async function setUnit(db: TenantDb, topicId: string, input: VocabUnitInput): Promise<void> {
-  // The deck must be this school's to edit — a library deck is not.
-  const owned = await db.raw
-    .select({ id: flashcardTopics.id })
-    .from(flashcardTopics)
-    .where(db.own(flashcardTopics, eq(flashcardTopics.id, topicId)))
+export type CurriculumUnitRow = {
+  id: string;
+  /** NULL means a shared library unit. */
+  tenantId: string | null;
+  curriculumId: string;
+  unitNo: number;
+  name: string;
+  /** Decks attached to it that this school can see. Zero is normal: a grammar-only unit. */
+  deckCount: number;
+};
+
+/** Every unit this school may read, across all its books, in teaching order. */
+export async function listUnits(db: TenantDb): Promise<CurriculumUnitRow[]> {
+  const rows = await db.raw
+    .select({
+      id: curriculumUnits.id,
+      tenantId: curriculumUnits.tenantId,
+      curriculumId: curriculumUnits.curriculumId,
+      unitNo: curriculumUnits.unitNo,
+      name: curriculumUnits.name,
+      deckCount: sql<number>`count(${flashcardTopics.id})`,
+    })
+    .from(curriculumUnits)
+    .leftJoin(
+      flashcardTopics,
+      and(eq(flashcardTopics.unitId, curriculumUnits.id), db.pool(flashcardTopics)),
+    )
+    .where(db.pool(curriculumUnits))
+    .groupBy(curriculumUnits.id)
+    .orderBy(asc(curriculumUnits.unitNo), asc(curriculumUnits.name));
+  return rows.map((r) => ({ ...r, deckCount: Number(r.deckCount) }));
+}
+
+/** 409 when this school already sees a unit with that number in the book. */
+async function assertUnitNoFree(
+  db: TenantDb,
+  curriculumId: string,
+  unitNo: number,
+  excludeId?: string,
+): Promise<void> {
+  const rows = await db.raw
+    .select({ id: curriculumUnits.id })
+    .from(curriculumUnits)
+    .where(
+      db.pool(
+        curriculumUnits,
+        eq(curriculumUnits.curriculumId, curriculumId),
+        eq(curriculumUnits.unitNo, unitNo),
+      ),
+    );
+  if (rows.some((r) => r.id !== excludeId)) throw fail('unit_exists', 409);
+}
+
+/** The unit, if this caller may change it. Same two-tier rule as `assertWritable`. */
+async function writableUnit(db: TenantDb, id: string, isPlatformAdmin: boolean) {
+  const rows = await db.raw
+    .select()
+    .from(curriculumUnits)
+    .where(db.pool(curriculumUnits, eq(curriculumUnits.id, id)))
     .limit(1);
-  if (!owned[0]) throw fail('not_found', 404);
-  if (input.curriculumId) {
-    // Readable is enough here: filing your own deck under a shared book is the normal case.
-    const visible = await db.raw
-      .select({ id: vocabCurricula.id })
-      .from(vocabCurricula)
-      .where(db.pool(vocabCurricula, eq(vocabCurricula.id, input.curriculumId)))
-      .limit(1);
-    if (!visible[0]) throw fail('curriculum_not_found', 404);
+  const row = rows[0];
+  if (!row) throw fail('not_found', 404);
+  if (row.tenantId === null && !isPlatformAdmin) throw fail('library_read_only', 403);
+  return row;
+}
+
+/**
+ * Add a unit to a book. A school may add its own units to a shared book; only a platform admin may
+ * add a SHARED one, and only to a shared book — a private book has no other readers.
+ */
+export async function createUnit(
+  db: TenantDb,
+  input: CurriculumUnitInput,
+  opts: { intoLibrary?: boolean; isPlatformAdmin: boolean },
+): Promise<string> {
+  const book = await db.raw
+    .select({ tenantId: vocabCurricula.tenantId })
+    .from(vocabCurricula)
+    .where(db.pool(vocabCurricula, eq(vocabCurricula.id, input.curriculumId)))
+    .limit(1);
+  if (!book[0]) throw fail('curriculum_not_found', 404);
+  if (opts.intoLibrary && (!opts.isPlatformAdmin || book[0].tenantId !== null)) {
+    throw fail('library_read_only', 403);
   }
-  // A unit number without a curriculum means nothing, so they clear together.
-  const curriculumId = input.curriculumId ?? null;
-  await db.update(
-    flashcardTopics,
-    { curriculumId, unitNo: curriculumId ? (input.unitNo ?? null) : null },
-    eq(flashcardTopics.id, topicId),
-  );
+  await assertUnitNoFree(db, input.curriculumId, input.unitNo);
+  const id = crypto.randomUUID();
+  const values = { id, ...input, createdAt: new Date().toISOString() };
+  if (opts.intoLibrary) {
+    // tenant-unscoped: a library unit is deliberately tenant_id NULL.
+    await db.raw.insert(curriculumUnits).values({ ...values, tenantId: null });
+  } else {
+    await db.insert(curriculumUnits).values(values);
+  }
+  recordCreate('curriculum_unit', id, values);
+  return id;
+}
+
+/** Rename or renumber. Decks point at the unit's id, so renumbering moves nothing else. */
+export async function updateUnit(
+  db: TenantDb,
+  id: string,
+  input: { unitNo: number; name: string },
+  opts: { isPlatformAdmin: boolean },
+): Promise<void> {
+  const before = await writableUnit(db, id, opts.isPlatformAdmin);
+  await assertUnitNoFree(db, before.curriculumId, input.unitNo, id);
+  const set = { unitNo: input.unitNo, name: input.name };
+  // tenant-unscoped: two-tier pool row; `writableUnit` is the fence.
+  await db.raw.update(curriculumUnits).set(set).where(eq(curriculumUnits.id, id));
+  record({ action: 'update', entityType: 'curriculum_unit', entityId: id, before, after: set });
+}
+
+/** Delete a unit. Its decks survive as free-standing decks (FK ON DELETE SET NULL). */
+export async function removeUnit(
+  db: TenantDb,
+  id: string,
+  opts: { isPlatformAdmin: boolean },
+): Promise<void> {
+  const before = await writableUnit(db, id, opts.isPlatformAdmin);
+  // tenant-unscoped: two-tier pool row; `writableUnit` is the fence.
+  await db.raw.delete(curriculumUnits).where(eq(curriculumUnits.id, id));
+  record({ action: 'delete', entityType: 'curriculum_unit', entityId: id, before });
+}
+
+/** Put a deck in a unit, or take it out with null. */
+export async function setUnit(
+  db: TenantDb,
+  topicId: string,
+  unitId: string | null,
+  opts: { isPlatformAdmin: boolean },
+): Promise<void> {
+  const decks = await db.raw
+    .select({ tenantId: flashcardTopics.tenantId })
+    .from(flashcardTopics)
+    .where(db.pool(flashcardTopics, eq(flashcardTopics.id, topicId)))
+    .limit(1);
+  const deck = decks[0];
+  if (!deck) throw fail('not_found', 404);
+  if (deck.tenantId === null && !opts.isPlatformAdmin) throw fail('library_read_only', 403);
+  if (unitId) {
+    // Readable is enough for a school's own deck: adding it to a shared unit is the normal case. A
+    // shared deck needs a shared unit, or every other school would see it point at nothing.
+    const found = await db.raw
+      .select({ tenantId: curriculumUnits.tenantId })
+      .from(curriculumUnits)
+      .where(db.pool(curriculumUnits, eq(curriculumUnits.id, unitId)))
+      .limit(1);
+    if (!found[0]) throw fail('unit_not_found', 404);
+    if (deck.tenantId === null && found[0].tenantId !== null) throw fail('unit_not_shared', 409);
+  }
+  // tenant-unscoped: two-tier pool row; the ownership check above is the fence.
+  await db.raw.update(flashcardTopics).set({ unitId }).where(eq(flashcardTopics.id, topicId));
   record({
     action: 'update',
     entityType: 'flashcard_topic',
     entityId: topicId,
-    after: { curriculumId, unitNo: input.unitNo ?? null },
+    after: { unitId },
   });
 }
 
@@ -254,17 +390,33 @@ export async function importUnits(
     .limit(1);
   if (!visible[0]) throw fail('curriculum_not_found', 404);
 
-  // Existing units of this curriculum that this school owns, by number.
-  const existing = await db.raw
-    .select({ id: flashcardTopics.id, unitNo: flashcardTopics.unitNo })
+  // A shared unit inside a private book would be readable by schools that cannot see the book.
+  if (opts.intoLibrary && visible[0].tenantId !== null) throw fail('library_read_only', 403);
+
+  // Units already in the book, by number, and this tier's first deck in each. A school's import
+  // lands in the shared unit when there is one, but always in the school's OWN deck.
+  const inTier = opts.intoLibrary
+    ? // tenant-unscoped: matching library rows, which by definition have tenant_id NULL.
+      isNull(curriculumUnits.tenantId)
+    : db.pool(curriculumUnits);
+  const known = await db.raw
+    .select({ id: curriculumUnits.id, unitNo: curriculumUnits.unitNo })
+    .from(curriculumUnits)
+    .where(and(eq(curriculumUnits.curriculumId, curriculumId), inTier));
+  const unitIdByNo = new Map(known.map((r) => [r.unitNo, r.id]));
+  const decks = await db.raw
+    .select({ id: flashcardTopics.id, unitNo: curriculumUnits.unitNo })
     .from(flashcardTopics)
+    .innerJoin(curriculumUnits, eq(curriculumUnits.id, flashcardTopics.unitId))
     .where(
-      opts.intoLibrary
-        ? // tenant-unscoped: matching library units, which by definition have tenant_id NULL.
-          and(eq(flashcardTopics.curriculumId, curriculumId), isNull(flashcardTopics.tenantId))
-        : db.own(flashcardTopics, eq(flashcardTopics.curriculumId, curriculumId)),
-    );
-  const byNo = new Map(existing.filter((r) => r.unitNo != null).map((r) => [r.unitNo!, r.id]));
+      and(
+        eq(curriculumUnits.curriculumId, curriculumId),
+        opts.intoLibrary ? isNull(flashcardTopics.tenantId) : db.own(flashcardTopics),
+      ),
+    )
+    .orderBy(asc(flashcardTopics.createdAt));
+  const byNo = new Map<number, string>();
+  for (const d of decks) if (!byNo.has(d.unitNo)) byNo.set(d.unitNo, d.id);
 
   const slugs = new Set<string>();
   let unitsTouched = 0;
@@ -273,6 +425,11 @@ export async function importUnits(
   for (const unit of units) {
     let topicId = byNo.get(unit.unitNo);
     if (!topicId) {
+      let unitId = unitIdByNo.get(unit.unitNo);
+      if (!unitId) {
+        unitId = await createUnit(db, { curriculumId, unitNo: unit.unitNo, name: unit.name }, opts);
+        unitIdByNo.set(unit.unitNo, unitId);
+      }
       topicId = crypto.randomUUID();
       let slug = await uniqueSlug(db, slugify(`unit-${unit.unitNo}-${unit.name}`));
       // `uniqueSlug` reads committed rows, so two new units in one import could agree on a slug.
@@ -284,8 +441,7 @@ export async function importUnits(
         slug,
         description: null,
         color: 'violet',
-        curriculumId,
-        unitNo: unit.unitNo,
+        unitId,
         createdAt: new Date().toISOString(),
       };
       if (opts.intoLibrary) {
@@ -371,26 +527,23 @@ export async function importUnits(
 }
 
 /**
- * Which curriculum and unit each visible deck belongs to, as `topicId -> {curriculumId, unitNo}`.
+ * Which book and unit each visible deck belongs to, as `topicId -> {unitId, curriculumId, unitNo}`.
  *
  * One query for the whole screen, so the rail can filter and every card can show its `Bài N` badge
  * without the loader fetching per deck.
  */
 export async function unitsByTopic(
   db: TenantDb,
-): Promise<Record<string, { curriculumId: string; unitNo: number | null }>> {
+): Promise<Record<string, { unitId: string; curriculumId: string; unitNo: number }>> {
   const rows = await db.raw
     .select({
       id: flashcardTopics.id,
-      curriculumId: flashcardTopics.curriculumId,
-      unitNo: flashcardTopics.unitNo,
+      unitId: curriculumUnits.id,
+      curriculumId: curriculumUnits.curriculumId,
+      unitNo: curriculumUnits.unitNo,
     })
     .from(flashcardTopics)
-    .where(db.pool(flashcardTopics))
-    .orderBy(asc(flashcardTopics.unitNo));
-  const out: Record<string, { curriculumId: string; unitNo: number | null }> = {};
-  for (const r of rows) {
-    if (r.curriculumId) out[r.id] = { curriculumId: r.curriculumId, unitNo: r.unitNo };
-  }
-  return out;
+    .innerJoin(curriculumUnits, eq(curriculumUnits.id, flashcardTopics.unitId))
+    .where(db.pool(flashcardTopics));
+  return Object.fromEntries(rows.map(({ id, ...u }) => [id, u]));
 }

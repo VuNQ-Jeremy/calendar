@@ -677,16 +677,15 @@ export const flashcardTopics = sqliteTable(
     slug: text('slug'),
     description: text('description'),
     color: text('color').notNull().default('violet'),
+    /** The unit this deck teaches, or NULL for a free-standing deck. A unit may hold several. */
+    unitId: text('unit_id').references(() => curriculumUnits.id, { onDelete: 'set null' }),
     /**
-     * The book this deck is a unit of, or NULL for a free-standing deck — which is every row that
-     * predates 0047. The deck IS the curriculum unit; there is no separate units table, because
-     * everything downstream (games, assignments, garden, mastery, the mobile bundle) keys on this
-     * row's id and inserting a level above it would repoint all of them for no visible gain.
+     * DORMANT since 0058, with `unitNo` below: a deck used to BE the unit and carried its book and
+     * number itself. `unitId` replaced both. Read by nothing, written by nothing.
      */
     curriculumId: text('curriculum_id').references(() => vocabCurricula.id, {
       onDelete: 'set null',
     }),
-    /** Unit number within `curriculumId`. Meaningless without it, hence both nullable together. */
     unitNo: integer('unit_no'),
     createdAt: text('created_at'),
   },
@@ -694,6 +693,7 @@ export const flashcardTopics = sqliteTable(
     index('idx_flashcard_topics_slug').on(t.slug),
     index('idx_flashcard_topics_tenant').on(t.tenantId),
     index('idx_flashcard_topics_curriculum').on(t.curriculumId, t.unitNo),
+    index('idx_flashcard_topics_unit').on(t.unitId),
   ],
 );
 
@@ -726,6 +726,48 @@ export const vocabCurricula = sqliteTable(
     index('idx_vocab_curricula_tenant').on(t.tenantId),
     index('idx_vocab_curricula_grade').on(t.gradeLevelId),
     index('idx_vocab_curricula_slug').on(t.slug),
+  ],
+);
+
+/**
+ * One numbered unit of a book — see migrations/0058. Exists with or without vocabulary, so a
+ * grammar-only unit is a real thing. Two-tier like the book: NULL is a shared unit, and a school
+ * may add its own units to a shared book.
+ *
+ * The real unique index is (curriculum_id, COALESCE(tenant_id, ''), unit_no); drizzle only needs
+ * the column list, and the migration is what creates it.
+ */
+export const curriculumUnits = sqliteTable(
+  'curriculum_units',
+  {
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id'),
+    curriculumId: text('curriculum_id')
+      .notNull()
+      .references(() => vocabCurricula.id, { onDelete: 'cascade' }),
+    unitNo: integer('unit_no').notNull(),
+    name: text('name').notNull(),
+    createdAt: text('created_at'),
+  },
+  (t) => [index('idx_curriculum_units_tenant').on(t.tenantId)],
+);
+
+/** The books a class is taught from. Many-to-many: a class may use several at once. */
+export const classCurricula = sqliteTable(
+  'class_curricula',
+  {
+    tenantId: text('tenant_id').notNull(),
+    classId: text('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    curriculumId: text('curriculum_id')
+      .notNull()
+      .references(() => vocabCurricula.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.classId, t.curriculumId] }),
+    index('idx_class_curricula_curriculum').on(t.curriculumId),
+    index('idx_class_curricula_tenant').on(t.tenantId),
   ],
 );
 
