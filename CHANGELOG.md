@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0395 — 2026-12-29
+Confirm popups: Enter now presses the confirm button and Esc cancels, everywhere in the web app.
+
 ## v0.0394 — 2026-12-29
 Vocabulary: picking a book that has no decks now says so instead of showing a blank area.
 

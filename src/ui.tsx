@@ -12,6 +12,8 @@ const { Button, IconButton } = DS;
 interface ModalProps {
   open: boolean;
   onClose?: () => void;
+  /** Runs on Enter. Only for confirm dialogs: a form has fields where Enter means something else. */
+  onEnter?: () => void;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   children: React.ReactNode;
@@ -31,6 +33,7 @@ const openDialogs: object[] = [];
 function Modal({
   open,
   onClose,
+  onEnter,
   title,
   subtitle,
   children,
@@ -45,6 +48,9 @@ function Modal({
   // re-run constantly, popping and re-pushing this dialog and scrambling the stack order.
   const closeRef = React.useRef(onClose);
   closeRef.current = onClose;
+  const enterRef = React.useRef(onEnter);
+  enterRef.current = onEnter;
+  const dialogRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     if (!open) return;
@@ -55,9 +61,24 @@ function Modal({
       if (openDialogs[openDialogs.length - 1] !== token) return; // a dialog is open above this one
       closeRef.current?.();
     };
+    // Focus is usually still on the button that opened the dialog, so Enter has to be taken in the
+    // capture phase and cancelled, or it would also press that button again behind the overlay.
+    const onEnterKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.isComposing || !enterRef.current) return;
+      if (openDialogs[openDialogs.length - 1] !== token) return;
+      // Tabbing to Cancel (or the X) and pressing Enter must press that button, not confirm.
+      const btn = (e.target as Element | null)?.closest?.('button, a');
+      if (btn && dialogRef.current?.contains(btn)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // A held key: the Enter that opened this dialog must not go on to answer it.
+      if (!e.repeat) enterRef.current();
+    };
     window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onEnterKey, true);
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onEnterKey, true);
       const i = openDialogs.indexOf(token);
       if (i >= 0) openDialogs.splice(i, 1);
     };
@@ -73,6 +94,7 @@ function Modal({
       }}
     >
       <div
+        ref={dialogRef}
         className={'m-dialog' + (size === 'full' ? ' m-dialog--full' : '')}
         style={size === 'full' ? undefined : { maxWidth: width }}
         role="dialog"
@@ -652,33 +674,23 @@ function useConfirm(): [(opts: ConfirmOpts) => Promise<boolean>, React.ReactElem
     new Promise<boolean>((resolve) => {
       setState({ ...opts, resolve });
     });
+  const answer = (v: boolean) => {
+    state?.resolve(v);
+    setState(null);
+  };
   const node = state ? (
     <Modal
       open={true}
-      onClose={() => {
-        state.resolve(false);
-        setState(null);
-      }}
+      onClose={() => answer(false)}
+      onEnter={() => answer(true)}
       title={state.title}
       width={420}
       footer={
         <>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              state.resolve(false);
-              setState(null);
-            }}
-          >
+          <Button variant="secondary" onClick={() => answer(false)}>
             {t('cancel')}
           </Button>
-          <Button
-            variant={state.danger ? 'danger' : 'primary'}
-            onClick={() => {
-              state.resolve(true);
-              setState(null);
-            }}
-          >
+          <Button variant={state.danger ? 'danger' : 'primary'} onClick={() => answer(true)}>
             {state.confirmLabel || t('confirm')}
           </Button>
         </>

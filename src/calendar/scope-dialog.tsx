@@ -47,6 +47,7 @@ export function RecurScopeDialog({
     <Modal
       open={true}
       onClose={onCancel}
+      onEnter={() => onConfirm(scope)}
       title={title}
       width={420}
       footer={

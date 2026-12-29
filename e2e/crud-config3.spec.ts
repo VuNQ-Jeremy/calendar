@@ -44,9 +44,19 @@ test.describe('CRUD: class levels and subjects', () => {
     await expect(row(`${name} v2`).getByText('Inactive')).toBeVisible();
 
     await row(`${name} v2`).getByRole('button', { name: 'Delete' }).click();
+    await expect(k.confirmDanger('Delete subject?')).toBeVisible();
+    // Escape answers the confirm only: the config modal under it stays open, nothing is deleted.
+    await page.keyboard.press('Escape');
+    await expect(k.dlgOf('Delete subject?')).toHaveCount(0);
+    await expect(row(`${name} v2`)).toBeVisible();
+
+    // Enter confirms, even though focus is still on the row's own Delete button.
+    await row(`${name} v2`).getByRole('button', { name: 'Delete' }).click();
+    await expect(k.confirmDanger('Delete subject?')).toBeVisible();
     post = k.posted('/config');
-    await k.confirmDanger('Delete subject?').click();
+    await page.keyboard.press('Enter');
     await post;
+    await expect(k.dlgOf('Delete subject?')).toHaveCount(0);
     await expect(row(`${name} v2`)).toHaveCount(0);
 
     // The subjects seeded from the existing classes must survive: the class form picks from them.
