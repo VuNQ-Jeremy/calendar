@@ -18,6 +18,7 @@ import {
   scoreStats,
   type BehaviorTypeId,
 } from './lib/assess.js';
+import { ClassScoring, useScoreSheet } from './assessments/class-scoring.jsx';
 import { monthLabel } from '../shared/logic/month.js';
 import { PlantSvg, stageKey } from './garden/plant-art.jsx';
 import { MAX_STAGE } from '../shared/logic/garden.js';
@@ -522,6 +523,8 @@ function AssessmentsScreen() {
   const [classFilter, setClassFilter] = React.useState('all');
   const [studentId, setStudentId] = React.useState<string>(students[0]?.id ?? '');
   const [tab, setTab] = React.useState<'scores' | 'behavior' | 'report'>('scores');
+  // Scores tab only: enter a test for the whole class, or look at one student's history.
+  const [scoreView, setScoreView] = React.useState<'class' | 'student'>('class');
   // null = all time. The month dropdown is the only month control on the screen; the report tab,
   // which must name a concrete month, falls back to the current one while the filter is off.
   const [monthFilter, setMonthFilter] = React.useState<string | null>(null);
@@ -530,6 +533,10 @@ function AssessmentsScreen() {
   const today = iso(schoolToday());
   const currentMonth = today.slice(0, 7);
   const reportMonth = monthFilter ?? currentMonth;
+  const sheet = useScoreSheet(today, types);
+  // The class sheet needs a real class, so with the filter on "All classes" it opens the first.
+  const sheetClassId = classFilter === 'all' ? (classes[0]?.id ?? '') : classFilter;
+  const showSheet = tab === 'scores' && scoreView === 'class' && sheetClassId !== '';
 
   const visibleStudents =
     classFilter === 'all' ? students : students.filter((s) => s.classIds.includes(classFilter));
@@ -729,13 +736,31 @@ function AssessmentsScreen() {
         subtitle={t('assess_sub')}
         actions={
           tab === 'report' ? undefined : (
-            <Button
-              variant="primary"
-              iconLeft={<MIcon name="plus" size={18} />}
-              onClick={tab === 'scores' ? openNewScore : openNewBehavior}
-            >
-              {tab === 'scores' ? t('assess_add_score') : t('assess_add_behavior')}
-            </Button>
+            <>
+              {tab === 'scores' && sheetClassId !== '' && (
+                <div className="assess-view" role="group" aria-label={t('assess_view_label')}>
+                  {(['class', 'student'] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={scoreView === v}
+                      onClick={() => setScoreView(v)}
+                    >
+                      {t(v === 'class' ? 'assess_view_class' : 'assess_view_student')}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!showSheet && (
+                <Button
+                  variant="primary"
+                  iconLeft={<MIcon name="plus" size={18} />}
+                  onClick={tab === 'scores' ? openNewScore : openNewBehavior}
+                >
+                  {tab === 'scores' ? t('assess_add_score') : t('assess_add_behavior')}
+                </Button>
+              )}
+            </>
           )
         }
       />
@@ -748,48 +773,63 @@ function AssessmentsScreen() {
           { id: 'report', label: t('assess_tab_report') },
         ]}
       />
-      {/* One row, not three stacked ones: the filters are a header for the data below, and every
+      {!showSheet && (
+        <>
+          {/* One row, not three stacked ones: the filters are a header for the data below, and every
           extra row here comes straight out of the chart and list on the scores tab. */}
-      <Card style={{ padding: 14 }}>
-        <div className="assess-filters">
-          <MSelect
-            label={t('assess_class')}
-            value={classFilter}
-            onChange={setClassFilter}
-            options={[
-              { value: 'all', label: t('assess_all_classes') },
-              ...classes.map((c) => ({ value: c.id, label: c.name })),
-            ]}
-          />
-          <MSelect
-            label={t('assess_student')}
-            value={activeStudentId}
-            onChange={setStudentId}
-            options={visibleStudents.map((s) => ({ value: s.id, label: s.name }))}
-          />
-          {/* The month picker and its reset are two separate controls: the dropdown only ever
+          <Card style={{ padding: 14 }}>
+            <div className="assess-filters">
+              <MSelect
+                label={t('assess_class')}
+                value={classFilter}
+                onChange={setClassFilter}
+                options={[
+                  { value: 'all', label: t('assess_all_classes') },
+                  ...classes.map((c) => ({ value: c.id, label: c.name })),
+                ]}
+              />
+              <MSelect
+                label={t('assess_student')}
+                value={activeStudentId}
+                onChange={setStudentId}
+                options={visibleStudents.map((s) => ({ value: s.id, label: s.name }))}
+              />
+              {/* The month picker and its reset are two separate controls: the dropdown only ever
               names a real month, and "All time" is the one button that clears the filter. */}
-          <MSelect
-            label={t('assess_month')}
-            value={monthFilter ?? ''}
-            // '' is the no-month-picked slot, shown as a dash so the field is never a blank
-            // box. It must normalise back to null — `'' ?? currentMonth` is `''`, which would
-            // leave the report tab with no month at all.
-            onChange={(v) => setMonthFilter(v || null)}
-            options={[{ value: '', label: '—' }, ...monthOptions]}
-          />
-          <Button
-            variant={monthFilter ? 'secondary' : 'primary'}
-            disabled={!monthFilter}
-            iconLeft={<MIcon name="x" size={16} />}
-            onClick={() => setMonthFilter(null)}
-          >
-            {t('month_all')}
-          </Button>
-        </div>
-      </Card>
+              <MSelect
+                label={t('assess_month')}
+                value={monthFilter ?? ''}
+                // '' is the no-month-picked slot, shown as a dash so the field is never a blank
+                // box. It must normalise back to null — `'' ?? currentMonth` is `''`, which would
+                // leave the report tab with no month at all.
+                onChange={(v) => setMonthFilter(v || null)}
+                options={[{ value: '', label: '—' }, ...monthOptions]}
+              />
+              <Button
+                variant={monthFilter ? 'secondary' : 'primary'}
+                disabled={!monthFilter}
+                iconLeft={<MIcon name="x" size={16} />}
+                onClick={() => setMonthFilter(null)}
+              >
+                {t('month_all')}
+              </Button>
+            </div>
+          </Card>
+        </>
+      )}
 
-      {tab === 'scores' ? (
+      {showSheet ? (
+        <ClassScoring
+          sheet={sheet}
+          classes={classes}
+          students={students}
+          scores={scores}
+          types={types}
+          classId={sheetClassId}
+          onClass={setClassFilter}
+          formatDate={fmtShort}
+        />
+      ) : tab === 'scores' ? (
         <div className="assess-split">
           <Card className="assess-split__chart" style={{ padding: 18 }}>
             <div className="m-spread" style={{ marginBottom: 12 }}>
@@ -1208,6 +1248,7 @@ function AssessmentsScreen() {
         </Modal>
       )}
       {confirmNode}
+      {sheet.confirmNode}
     </div>
   );
 }

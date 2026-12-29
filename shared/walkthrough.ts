@@ -510,7 +510,11 @@ export const STORIES: TourStory[] = [
       { kind: 'goto', text: 'Open Assessments', route: '/assessments' },
       {
         kind: 'check',
-        text: 'CAUTION — real grades. Press Add score and record one, for the test student only.',
+        text: 'CAUTION — real grades. Scores tab → One student → press Add score and record one, for the test student only.',
+      },
+      {
+        kind: 'check',
+        text: 'Scores tab → Whole class: pick the test student’s class, a type and today’s date, type a score on their row only, press Save scores, and watch Score spread and Class average update',
       },
       {
         kind: 'check',
@@ -520,7 +524,7 @@ export const STORIES: TourStory[] = [
         kind: 'check',
         text: 'Monthly report tab → set the star ratings on the test student’s card and press Save report',
       },
-      { kind: 'check', text: 'Reload — all three entries persist' },
+      { kind: 'check', text: 'Reload — all four entries persist' },
       {
         kind: 'check',
         text: 'Open Unit scores in the menu and pick a class, a book and a unit. Add test, type a Vocabulary and a Grammar score for the test student only, and press Save scores. The unit average updates as you type; 7,5 and 7.5 both work, and 11 is refused. Then write that student a monthly comment on Assessments and press Print report: a month with unit scores prints by unit, in two columns or tall. Afterwards press the pencil on that test and Delete it.',
@@ -531,7 +535,7 @@ export const STORIES: TourStory[] = [
       },
       {
         kind: 'check',
-        text: 'Cleanup: delete the score, the behavior entry and the monthly report (Delete, then Confirm on each). Do not touch the seeded assessment types or remark criteria themselves.',
+        text: 'Cleanup: clear the whole-class score box and press Save changes, then delete the other score, the behavior entry and the monthly report (Delete, then Confirm on each). Do not touch the seeded assessment types or remark criteria themselves.',
       },
     ],
   },

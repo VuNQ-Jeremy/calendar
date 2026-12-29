@@ -220,3 +220,92 @@ export function scoreStatsByClass(records: ClassScoreLike[]): ClassScoreSummary[
   }
   return out;
 }
+
+/* ---------- scoring a whole class ---------- */
+
+/**
+ * The first column of a block copied out of Excel or Google Sheets, one entry per row. The
+ * trailing newline a spreadsheet adds is dropped; a blank cell in the middle is kept as '' so
+ * the rows below it still line up with their students.
+ */
+export function parsePastedColumn(text: string): string[] {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/\n$/, '')
+    .split('\n')
+    .map((line) => line.split('\t')[0].trim());
+}
+
+/** Score ranges for the spread chart, best first: `from` inclusive, up to the band above it. */
+export const SCORE_BANDS = [
+  { id: '9', from: 9 },
+  { id: '7', from: 7 },
+  { id: '5', from: 5 },
+  { id: '0', from: 0 },
+] as const;
+export type ScoreBandId = (typeof SCORE_BANDS)[number]['id'];
+
+export const scoreBandId = (score: number): ScoreBandId =>
+  SCORE_BANDS.find((b) => score >= b.from)?.id ?? '0';
+
+/** The minimum a score record must have to be matched to a test. */
+export interface TestScoreLike {
+  studentId: string;
+  classId: string | null;
+  date: string;
+  score: number;
+  assessmentTypeId: string | null;
+}
+
+/**
+ * Each student's record for one test, a test being a (class, type, date). The last record wins
+ * when a student has two, matching the order the service lists them in.
+ */
+export function scoresForTest<T extends TestScoreLike>(
+  records: T[],
+  classId: string,
+  typeId: string | null,
+  date: string,
+): Map<string, T> {
+  const out = new Map<string, T>();
+  for (const r of records) {
+    if (r.classId === classId && r.date === date && (r.assessmentTypeId ?? null) === typeId) {
+      out.set(r.studentId, r);
+    }
+  }
+  return out;
+}
+
+export type TestAverage = { date: string; typeId: string | null; average: number };
+
+/**
+ * The class's average on each test before (and on the same day as) the given one, oldest first,
+ * leaving that test itself out: the caller adds it from what is on screen, unsaved edits included.
+ * Only `studentIds` count, so every point describes the class as it is now.
+ */
+export function classTestAverages(
+  records: TestScoreLike[],
+  classId: string,
+  studentIds: ReadonlySet<string>,
+  current: { typeId: string | null; date: string },
+): TestAverage[] {
+  const tests = new Map<
+    string,
+    { date: string; typeId: string | null; byStudent: Map<string, number> }
+  >();
+  for (const r of records) {
+    if (r.classId !== classId || r.date > current.date || !studentIds.has(r.studentId)) continue;
+    const typeId = r.assessmentTypeId ?? null;
+    if (r.date === current.date && typeId === current.typeId) continue;
+    const key = `${r.date}|${typeId ?? ''}`;
+    const test = tests.get(key) ?? { date: r.date, typeId, byStudent: new Map() };
+    test.byStudent.set(r.studentId, r.score);
+    tests.set(key, test);
+  }
+  return [...tests.values()]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(({ date, typeId, byStudent }) => {
+      const sum = [...byStudent.values()].reduce((a, b) => a + b, 0);
+      return { date, typeId, average: Math.round((sum / byStudent.size) * 10) / 10 };
+    });
+}
