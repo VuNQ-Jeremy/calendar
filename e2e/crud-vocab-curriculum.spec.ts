@@ -143,7 +143,8 @@ test.describe('CRUD: vocabulary curriculum', () => {
 
     // The unit became a deck, filed under the book and numbered.
     await page.getByText(name, { exact: false }).click();
-    const deck = page.locator('.mochi-card', { hasText: 'E2E Unit One' });
+    // `.topic-card`, not `.mochi-card`: the book's unit list is a card too, and names the unit.
+    const deck = page.locator('.topic-card', { hasText: 'E2E Unit One' });
     await expect(deck).toBeVisible();
     await expect(deck).toContainText('2 words');
 

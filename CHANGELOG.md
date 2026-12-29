@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0394 — 2026-12-29
+Vocabulary: picking a book that has no decks now says so instead of showing a blank area.
+
 ## v0.0393 — 2026-12-29
 Mock exam scores and comments, plus two new reports with charts and an anonymous ranking: a monthly report by unit and a mock exam report, each in two columns or tall for phones.
 

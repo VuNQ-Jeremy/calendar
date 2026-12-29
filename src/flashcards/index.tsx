@@ -236,6 +236,12 @@ export function FlashcardTopicsScreen() {
     return m;
   }, [curricula]);
   const railBook = rail.kind === 'curriculum' ? curricula.find((c) => c.id === rail.id) : undefined;
+  // Filtered up here so a book with no decks gets the empty state, not a blank area.
+  const shown = topics.filter((tp) => {
+    if (rail.kind === 'all') return true;
+    const u = units[tp.id];
+    return rail.kind === 'loose' ? !u : u?.curriculumId === rail.id;
+  });
   const [curriculumModal, setCurriculumModal] = React.useState<CurriculumDraft | null>(null);
   const [importing, setImporting] = React.useState(false);
   const [assigning, setAssigning] = React.useState<{
@@ -411,7 +417,7 @@ export function FlashcardTopicsScreen() {
         </div>
       )}
       {!isStaff && review && review.total > 0 && <ReviewCard review={review} />}
-      {topics.length ? (
+      {shown.length ? (
         <div
           style={{
             display: 'grid',
@@ -419,13 +425,7 @@ export function FlashcardTopicsScreen() {
             gap: 16,
           }}
         >
-          {topics
-            .filter((tp) => {
-              if (rail.kind === 'all') return true;
-              const u = units[tp.id];
-              if (rail.kind === 'loose') return !u;
-              return u?.curriculumId === rail.id;
-            })
+          {shown
             /**
              * A book is taught in order, so its units read in order — on `All units` too, not just
              * inside one book, where the previous version stopped and left the server's newest-first
