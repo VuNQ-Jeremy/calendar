@@ -3,10 +3,14 @@ import {
   weekStart,
   bucketBehaviorByWeek,
   bucketBehaviorByWeekInMonth,
+  classTestAverages,
   monthWeekStarts,
+  parsePastedColumn,
+  scoreBandId,
   scoreColorId,
   scoreStats,
   scoreStatsByClass,
+  scoresForTest,
 } from '../src/lib/assess.js';
 import type { BehaviorRow, ScoreRow } from '../server/services/assessments.js';
 
@@ -191,5 +195,64 @@ describe('scoreStatsByClass', () => {
 
   it('returns [] for no records', () => {
     expect(scoreStatsByClass([])).toEqual([]);
+  });
+});
+
+describe('parsePastedColumn()', () => {
+  it('takes the first column, keeps blank cells in place, drops the trailing newline', () => {
+    expect(parsePastedColumn('8\tok\r\n\r\n7\r\n')).toEqual(['8', '', '7']);
+  });
+});
+
+describe('scoreBandId()', () => {
+  it('puts each boundary in the band it starts', () => {
+    expect([10, 9, 8.9, 7, 5, 4.9, 0].map(scoreBandId)).toEqual([
+      '9',
+      '9',
+      '7',
+      '7',
+      '5',
+      '0',
+      '0',
+    ]);
+  });
+});
+
+describe('whole-class tests', () => {
+  const rec = (studentId: string, date: string, value: number, typeId: string | null = 'at1') => ({
+    studentId,
+    classId: 'c1',
+    date,
+    score: value,
+    assessmentTypeId: typeId,
+  });
+
+  it('matches one class, type and date, and the last duplicate wins', () => {
+    const rows = [
+      rec('s1', '2026-05-01', 5),
+      rec('s1', '2026-05-01', 6),
+      rec('s2', '2026-05-01', 9, null),
+      { ...rec('s3', '2026-05-01', 9), classId: 'c2' },
+    ];
+    const found = scoresForTest(rows, 'c1', 'at1', '2026-05-01');
+    expect([...found.keys()]).toEqual(['s1']);
+    expect(found.get('s1')?.score).toBe(6);
+  });
+
+  it('averages earlier tests for current students only, without the test on screen', () => {
+    const rows = [
+      rec('s1', '2026-05-08', 7),
+      rec('s1', '2026-05-01', 6),
+      rec('s2', '2026-05-01', 9),
+      rec('left', '2026-05-01', 0),
+      rec('s1', '2026-05-15', 10),
+      rec('s1', '2026-05-22', 10),
+    ];
+    expect(
+      classTestAverages(rows, 'c1', new Set(['s1', 's2']), { typeId: 'at1', date: '2026-05-15' }),
+    ).toEqual([
+      { date: '2026-05-01', typeId: 'at1', average: 7.5 },
+      { date: '2026-05-08', typeId: 'at1', average: 7 },
+    ]);
   });
 });

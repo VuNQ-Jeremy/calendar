@@ -22,6 +22,8 @@ test.describe('CRUD: assessments', () => {
   test('score: create, edit, delete', async ({ page }) => {
     const k = ui(page);
 
+    // The Scores tab opens on the whole-class sheet; single records live in the other view.
+    await page.getByRole('button', { name: 'One student' }).click();
     await page.getByRole('button', { name: 'Add score' }).click();
     await k.dlg.locator('.m-dialog__body input[type="number"]').fill('8.5');
     await k.pickSel('Assessment type', 'Giữa kỳ');
@@ -47,6 +49,77 @@ test.describe('CRUD: assessments', () => {
     await k.dlgOf('Delete').getByRole('button', { name: 'Confirm' }).click();
     await post;
     await expect(row).toHaveCount(0);
+  });
+
+  test('whole class: type, paste, correct and delete scores in one sheet', async ({ page }) => {
+    const k = ui(page);
+    const score = (name: string) => page.getByLabel(`Score for ${name}`, { exact: true });
+    const row = (name: string) => page.locator('.assess-class__table tbody tr', { hasText: name });
+    const saveButton = page.locator('.assess-class__foot .mochi-btn.is-primary');
+    const save = async () => {
+      const post = k.posted('/assessments');
+      await saveButton.click();
+      await post;
+      await expect(page.getByText('All changes saved')).toBeVisible();
+    };
+
+    // Biology 9A is seeded with Leo, Mia and Ada; "Essay final" has no scores there.
+    await k.on(page).pickSel('Class', 'Biology 9A');
+    await k.on(page).pickSel('Assessment type', 'Essay final');
+    await expect(page.getByText('0 of 3 scored')).toBeVisible();
+    await expect(saveButton).toBeDisabled();
+
+    // Enter walks down the list, whatever order the roster comes in; a decimal comma is a decimal.
+    const boxes = page.locator('.assess-class__table [data-score]');
+    await boxes.nth(0).fill('8,5');
+    await boxes.nth(0).press('Enter');
+    await expect(boxes.nth(1)).toBeFocused();
+
+    // Out of range is flagged on its row and blocks the save.
+    await boxes.nth(1).fill('11');
+    await expect(page.getByText('Use 0 to 10')).toBeVisible();
+    await expect(saveButton).toBeDisabled();
+
+    // Paste a spreadsheet column from the second row down.
+    await boxes.nth(1).evaluate((el) => {
+      const data = new DataTransfer();
+      data.setData('text', '4\n9\n');
+      el.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    });
+    await expect(page.getByText('3 of 3 scored')).toBeVisible();
+    await save();
+
+    // Saved for real, and the same class + type + date opens them again.
+    await page.reload();
+    await k.on(page).pickSel('Class', 'Biology 9A');
+    await k.on(page).pickSel('Assessment type', 'Essay final');
+    await expect(page.getByText('3 of 3 scored')).toBeVisible();
+    await expect(boxes.nth(0)).toHaveValue('8.5');
+
+    // Correct one in place, with a note.
+    await score('Mia Chen').fill('7');
+    await page.getByLabel('Notes for Mia Chen').fill('E2E class note');
+    await expect(row('Mia Chen').getByText('Not saved yet')).toBeVisible();
+    await save();
+    await expect(row('Mia Chen').getByText('Saved', { exact: true })).toBeVisible();
+
+    // Unsaved scores survive a look at the other view, and leaving the page asks first.
+    await score('Mia Chen').fill('6');
+    await page.getByRole('button', { name: 'One student' }).click();
+    await page.getByRole('button', { name: 'Whole class' }).click();
+    await expect(score('Mia Chen')).toHaveValue('6');
+    await page.locator('.sb__item', { hasText: 'Rankings' }).click();
+    await k.dlgOf('Leave without saving?').getByRole('button', { name: 'Cancel' }).click();
+    await expect(score('Mia Chen')).toHaveValue('6');
+
+    // Clearing a saved score deletes it, which is also this test's cleanup.
+    for (let i = 0; i < 3; i++) await boxes.nth(i).fill('');
+    await page.getByLabel('Notes for Mia Chen').fill('');
+    await expect(page.getByText('Will be deleted')).toHaveCount(3);
+    await save();
+    await expect(page.getByText('0 of 3 scored')).toBeVisible();
   });
 
   test('every tab is the same width', async ({ page }) => {

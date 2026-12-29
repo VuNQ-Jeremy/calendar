@@ -1168,6 +1168,43 @@ describe('assessments service', () => {
     expect(after.some((r) => r.id === rec.id)).toBe(false);
   });
 
+  it('saves a class test: creates, corrects without duplicating, and deletes', async () => {
+    const d = db();
+    const cls = await classesSvc.create(d, {
+      name: 'Sheet class',
+      color: 'blue',
+      studentIds: [],
+    });
+    const [a, b] = await Promise.all(
+      ['Sheet A', 'Sheet B'].map((name) =>
+        peopleSvc.createStudent(d, { name, color: 'blue', classIds: [cls.id] }),
+      ),
+    );
+    const save = (entries) =>
+      assessSvc.saveClassScores(d, {
+        classId: cls.id,
+        date: '2026-05-02',
+        assessmentTypeId: 'at2',
+        entries,
+      });
+    const stored = async () => (await assessSvc.listScores(d)).filter((r) => r.classId === cls.id);
+
+    await save([
+      { studentId: a.id, score: 8, notes: null },
+      { studentId: b.id, score: 6, notes: 'late' },
+    ]);
+    expect(await stored()).toHaveLength(2);
+
+    // No id: a second tab that never saw the first save. It must land on the same record.
+    await save([{ studentId: a.id, score: 9, notes: null }]);
+    const rows = await stored();
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.studentId === a.id).score).toBe(9);
+
+    await save([{ studentId: b.id, score: null, notes: null }]);
+    expect((await stored()).map((r) => r.studentId)).toEqual([a.id]);
+  });
+
   it('creates, lists, updates, and removes a behavior record', async () => {
     const d = db();
     const student = await peopleSvc.createStudent(d, {

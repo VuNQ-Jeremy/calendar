@@ -1,7 +1,9 @@
-import { eq, and, asc } from 'drizzle-orm';
+import { eq, and, asc, isNull } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
 import { scoreRecords, behaviorRecords, monthlyRemarks } from '../db/schema';
 import type { TenantDb } from '../db/index';
 import type {
+  ClassScoresInput,
   ScoreRecordInput,
   BehaviorRecordInput,
   MonthlyRemarkInput,
@@ -128,6 +130,81 @@ export async function updateScore(
 export async function removeScore(db: TenantDb, id: string): Promise<void> {
   await recordDelete(db, 'assessment', scoreRecords, id, { kind: 'score' });
   await db.delete(scoreRecords, eq(scoreRecords.id, id));
+}
+
+/**
+ * Save one test (class + type + date) for many students as a single atomic write.
+ *
+ * Rows are matched against what is stored now, not against what the client last saw: a student
+ * who already has a record for this test gets it updated, so saving twice, or from two tabs,
+ * corrects the score instead of adding a second one.
+ */
+export async function saveClassScores(db: TenantDb, input: ClassScoresInput): Promise<void> {
+  const rows = await db.raw
+    .select()
+    .from(scoreRecords)
+    .where(
+      db.own(
+        scoreRecords,
+        eq(scoreRecords.classId, input.classId),
+        eq(scoreRecords.date, input.date),
+        input.assessmentTypeId
+          ? eq(scoreRecords.assessmentTypeId, input.assessmentTypeId)
+          : isNull(scoreRecords.assessmentTypeId),
+      ),
+    )
+    .orderBy(asc(scoreRecords.date));
+  const existing = rows.map(mapScore);
+
+  const ops: BatchItem<'sqlite'>[] = [];
+  const audits: (() => void)[] = [];
+  for (const e of input.entries) {
+    const own = existing.filter((r) => r.studentId === e.studentId);
+    const before = own.find((r) => r.id === e.id) ?? own.at(-1);
+    if (e.score === null) {
+      if (!before) continue;
+      ops.push(db.delete(scoreRecords, eq(scoreRecords.id, before.id)));
+      audits.push(() =>
+        record({
+          action: 'delete',
+          entityType: 'assessment',
+          entityId: before.id,
+          before: { kind: 'score', ...before },
+        }),
+      );
+      continue;
+    }
+    const fields = { score: e.score, notes: e.notes || null };
+    if (before) {
+      const after = { ...before, ...fields };
+      if (sameJson(before, after)) continue;
+      ops.push(db.update(scoreRecords, fields, eq(scoreRecords.id, before.id)));
+      audits.push(() =>
+        record({
+          action: 'update',
+          entityType: 'assessment',
+          entityId: before.id,
+          before,
+          after,
+          meta: { kind: 'score' },
+        }),
+      );
+      continue;
+    }
+    const row: ScoreRow = {
+      id: crypto.randomUUID(),
+      studentId: e.studentId,
+      classId: input.classId,
+      date: input.date,
+      assessmentTypeId: input.assessmentTypeId,
+      ...fields,
+    };
+    ops.push(db.insert(scoreRecords).values(row));
+    audits.push(() => recordCreate('assessment', row.id, { kind: 'score', ...row }));
+  }
+  if (!ops.length) return;
+  await db.batch(ops as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
+  for (const audit of audits) audit();
 }
 
 export async function listBehavior(db: TenantDb): Promise<BehaviorRow[]> {

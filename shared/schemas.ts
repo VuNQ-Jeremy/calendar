@@ -251,6 +251,27 @@ export const UnitScoresInput = z.object({
 });
 export type UnitScoresInput = z.infer<typeof UnitScoresInput>;
 
+/** One test scored for a whole class in a single save. A null score deletes that student's record. */
+export const ClassScoresInput = z.object({
+  classId: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  assessmentTypeId: z.string().min(1).nullable(),
+  entries: z
+    .array(
+      z.object({
+        /** The record the row was showing, when there was one. */
+        id: z.string().nullish(),
+        studentId: z.string().min(1),
+        score: z.number().min(0).max(10).nullable(),
+        notes: z.string().trim().max(2000).nullish(),
+      }),
+    )
+    .min(1)
+    .max(200)
+    .refine((es) => new Set(es.map((e) => e.studentId)).size === es.length, 'duplicate student'),
+});
+export type ClassScoresInput = z.infer<typeof ClassScoresInput>;
+
 export const AssessmentTypeInput = z.object({
   name: z.string().trim().min(1).max(100),
   active: FormBool.default(true),

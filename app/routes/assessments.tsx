@@ -14,6 +14,7 @@ import * as classesSvc from '../../server/services/classes';
 import * as typesSvc from '../../server/services/assessment-types';
 import * as criteriaSvc from '../../server/services/remark-criteria';
 import {
+  ClassScoresInput,
   ScoreRecordInput,
   BehaviorRecordInput,
   MonthlyRemarkInput,
@@ -71,6 +72,19 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
     return { ok: true };
   }
 
+  if (intent === 'save-class-scores') {
+    let payload: unknown;
+    try {
+      payload = JSON.parse(String(formData.get('payload') ?? ''));
+    } catch {
+      return Response.json({ error: 'bad payload' }, { status: 400 });
+    }
+    const parsed = ClassScoresInput.safeParse(payload);
+    if (!parsed.success) return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
+    await assessSvc.saveClassScores(db, parsed.data);
+    return { ok: true };
+  }
+
   const raw = preprocessRaw(Object.fromEntries(formData) as Record<string, unknown>);
 
   if (intent === 'create-score') {
@@ -120,12 +134,24 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
 
 export const action = withLiveAction('assessments', actionImpl);
 
-export async function clientAction({ serverAction }: ClientActionFunctionArgs) {
+export async function clientAction({ request, serverAction }: ClientActionFunctionArgs) {
+  const intent = (await request.clone().formData()).get('intent');
+  let result: unknown;
   try {
-    return await serverAction();
-  } finally {
+    result = await serverAction();
+  } catch (err) {
+    // A failed class save must come back as data. Thrown, it would reach the error boundary and
+    // unmount the screen, taking a whole class of typed scores with it. The cache is left alone
+    // for the same reason: dropping it makes the follow-up reload hit the same dead network and
+    // throw. A Response is a redirect (signed out) and still has to go through.
+    if (intent === 'save-class-scores' && !(err instanceof Response)) {
+      return { error: 'save failed' };
+    }
     invalidateAfterMutation('assessments');
+    throw err;
   }
+  invalidateAfterMutation('assessments');
+  return result;
 }
 
 export default function Assessments() {
