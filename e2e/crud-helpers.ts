@@ -164,7 +164,9 @@ export function ui(page: Page) {
           return;
         } catch (err) {
           if (attempt >= 2) throw err;
-          await page.keyboard.press('Escape'); // close a half-open menu
+          // Close a half-open menu — only if there is one: with none, Escape closes the DIALOG, and
+          // every retry then hangs on a field that is gone.
+          if (await page.getByRole('listbox').count()) await page.keyboard.press('Escape');
         }
       }
     };

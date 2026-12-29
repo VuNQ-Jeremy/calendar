@@ -4,6 +4,7 @@ import { DS } from '../ds/index.js';
 import { MIcon } from '../icons.jsx';
 import { Modal, PageHeader, Empty, useConfirm } from '../ui.jsx';
 import { useLang } from '../lib/i18n.jsx';
+import { settledReply } from '../lib/settled-reply.js';
 import { fetchEnrichedWords } from '../lib/enrich-client.js';
 import type { EnrichMap } from '../lib/enrich-client.js';
 import { playWord } from './audio.js';
@@ -476,9 +477,10 @@ function BattleModal({ slug, onClose }: { slug: string; onClose: () => void }) {
   const [roundSize, setRoundSize] = React.useState<number>(DEFAULT_ROUND_SIZE);
   const [seconds, setSeconds] = React.useState<number>(PVP_DEFAULT_SECONDS);
 
+  const code = settledReply(fetcher)?.code;
   React.useEffect(() => {
-    if (fetcher.data?.code) navigate(`/battle/${fetcher.data.code}`);
-  }, [fetcher.data, navigate]);
+    if (code) navigate(`/battle/${code}`);
+  }, [code, navigate]);
 
   const createRoom = () => {
     const fd = new FormData();

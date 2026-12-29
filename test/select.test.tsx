@@ -44,14 +44,25 @@ describe('MSelect popover', () => {
     expect(screen.queryByRole('listbox')).toBeInTheDocument();
   });
 
-  it('closes when the underlying page scrolls', () => {
+  it('closes when a scroll moves the field it belongs to', () => {
     render(withLang(<MTimePicker value="09:00" onChange={() => {}} />));
-    fireEvent.click(screen.getByRole('combobox'));
+    const trigger = screen.getByRole('combobox');
+    fireEvent.click(trigger);
     expect(screen.getByRole('listbox')).toBeInTheDocument();
 
-    // A scroll originating outside the menu should close it.
+    // jsdom has no layout, so say where the field went.
+    trigger.getBoundingClientRect = () => new DOMRect(0, -120, 200, 44);
     fireEvent.scroll(document.body);
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  // Browsers report a scroll a frame late, so scrolling to a field and clicking it delivers the
+  // scroll event AFTER the menu has opened. Closing on that made the menu vanish as it appeared.
+  it('stays open on a late scroll event that did not move the field', () => {
+    render(withLang(<MTimePicker value="09:00" onChange={() => {}} />));
+    fireEvent.click(screen.getByRole('combobox'));
+    fireEvent.scroll(document.body);
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
   });
 
   it('selects an option and reports the value', () => {

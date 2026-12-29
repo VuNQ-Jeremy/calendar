@@ -5,6 +5,7 @@ import { MIcon } from '../icons.jsx';
 import { Modal, MSelect, ColorPicker, PageHeader, Empty, useConfirm } from '../ui.jsx';
 import { colorOf } from '../lib/core.js';
 import { useLang } from '../lib/i18n.jsx';
+import { settledReply } from '../lib/settled-reply.js';
 import { fetchGeneratedWords } from '../lib/generate-client.js';
 import { mapWithConcurrency } from '../lib/vocab-image-client.js';
 import { ImageStrip, emptyChoice, loadChoice, resolvePickedImageKey } from './image-strip.js';
@@ -267,7 +268,8 @@ export function FlashcardTopicsScreen() {
   }, [gardenStaff]);
 
   // The generate-topic action replies with the new topic, so land the teacher straight in it.
-  const generated = fetcher.data as { topic?: { slug: string | null; id: string } } | undefined;
+  const generated = settledReply(fetcher) as
+    { topic?: { slug: string | null; id: string } } | undefined;
   React.useEffect(() => {
     const created = generated?.topic;
     if (created) navigate(`/vocabulary/${created.slug ?? created.id}`);
