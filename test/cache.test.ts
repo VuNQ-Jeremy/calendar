@@ -217,6 +217,18 @@ describe('invalidateAfterMutation', () => {
   });
 });
 
+describe('invalidateAfterMutation and /config', () => {
+  beforeEach(() => clearCache());
+
+  // /config shows whether a behaviour record uses each type.
+  it.each(['assessments', 'people'] as const)('%s writes stale the config page', (domain) => {
+    cacheSet(K.config, 'c');
+    invalidateAfterMutation(domain);
+    expect(cacheGet(K.config)).toBe('c');
+    expect(isStale(K.config)).toBe(true);
+  });
+});
+
 describe('cacheKeyForPath', () => {
   // The vocabulary pages live at /vocabulary; the cache keys kept the original `flashcards`
   // name (as did the API paths and DB tables), so the mismatch below is deliberate.

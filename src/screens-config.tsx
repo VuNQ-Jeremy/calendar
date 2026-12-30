@@ -6,6 +6,10 @@ import type { IconName } from './icons.jsx';
 import { PageHeader, Empty, Modal, useConfirm, ColorPicker } from './ui.jsx';
 import { colorOf } from './lib/core.js';
 import { useLang } from './lib/i18n.jsx';
+import {
+  BehaviorTypesSection,
+  type BehaviorTypeConfigRow,
+} from './config/behavior-types-section.js';
 import { ATTENDANCE_STATUSES, ATTENDANCE_META } from '../shared/logic/assess.js';
 import { resolveMemo, vietQrUrl } from '../shared/logic/fees.js';
 import type { AttendanceStatusId } from '../shared/logic/assess.js';
@@ -27,6 +31,7 @@ const { Button, IconButton, Badge, Checkbox } = DS;
 
 interface ConfigLoaderData {
   types: AssessmentTypeRow[];
+  behaviorTypes: BehaviorTypeConfigRow[];
   remarkCriteria: RemarkCriterionRow[];
   gradeLevels: GradeLevelRow[];
   /** Khối is global since 0049; only a platform admin may edit it. */
@@ -1725,6 +1730,7 @@ interface ConfigGroup {
 function SystemConfigScreen() {
   const {
     types,
+    behaviorTypes,
     remarkCriteria,
     gradeLevels,
     canEditGradeLevels,
@@ -1746,7 +1752,7 @@ function SystemConfigScreen() {
   const [openId, setOpenId] = React.useState<string | null>(null);
 
   /** "3 of 5 active" — the one thing worth knowing about a managed list without opening it. */
-  const listSummary = (rows: ManagedRow[]) =>
+  const listSummary = (rows: { active: boolean }[]) =>
     t('cfg_n_active', { n: rows.filter((r) => r.active).length, m: rows.length });
 
   const groups: ConfigGroup[] = [
@@ -1761,6 +1767,15 @@ function SystemConfigScreen() {
           summary: listSummary(types),
           width: 640,
           render: () => <ManagedListSection rows={types} spec={LIST_SPECS.types} />,
+        },
+        {
+          id: 'behaviorTypes',
+          icon: 'flag',
+          title: t('bt_title'),
+          sub: t('bt_sub'),
+          summary: listSummary(behaviorTypes),
+          width: 680,
+          render: () => <BehaviorTypesSection rows={behaviorTypes} />,
         },
         {
           id: 'criteria',

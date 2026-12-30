@@ -22,11 +22,15 @@ import * as flashcardsSvc from '../../server/services/flashcards';
 import * as zaloSvc from '../../server/services/zalo';
 import * as checkinTypesSvc from '../../server/services/checkin-activity-types';
 import * as checkinSvc from '../../server/services/checkin';
+import * as behaviorTypesSvc from '../../server/services/behavior-types';
+import { isValidation } from '../../server/errors';
 import * as peopleSvc from '../../server/services/people';
 import * as classesSvc from '../../server/services/classes';
 import {
   AssessmentTypeInput,
   AssessmentTypeReorder,
+  BehaviorTypeInput,
+  BehaviorTypeReorder,
   ClassLevelInput,
   ClassLevelReorder,
   SubjectInput,
@@ -76,6 +80,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     studentList,
     checkinActivityTypes,
     checkinSettings,
+    behaviorTypes,
   ] = await Promise.all([
     typesSvc.list(db),
     criteriaSvc.list(db),
@@ -99,6 +104,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     peopleSvc.listStudents(db),
     checkinTypesSvc.list(db),
     checkinSvc.getCheckinSettings(db),
+    behaviorTypesSvc.listWithUsage(db),
   ]);
   return {
     types,
@@ -118,6 +124,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     paymentInfo,
     checkinActivityTypes,
     checkinSettings,
+    behaviorTypes,
     // The Zalo card needs names, not ids: a chat_id and a parent id next to each other tell an
     // admin nothing about who is actually connected.
     zalo: {
@@ -163,8 +170,8 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
    * intents need the tier above it. The /config UI renders the section read-only for everyone else,
    * but that is cosmetic — this is the check.
    *
-   * Returned BEFORE the `try`, whose catch turns everything into `{ error: 'duplicate' }` with a 400:
-   * a 403 must not be laundered into "that name is taken".
+   * Returned BEFORE the `try`, whose catch turns every unrecognised error into
+   * `{ error: 'duplicate' }` with a 400: a 403 must not be laundered into "that name is taken".
    */
   const PLATFORM_INTENTS = new Set([
     'create-level',
@@ -240,6 +247,46 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
         return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
       }
       await typesSvc.reorder(db, parsed.data.ids);
+      return { ok: true };
+    }
+
+    if (intent === 'create-behavior-type') {
+      const parsed = BehaviorTypeInput.safeParse(raw);
+      if (!parsed.success) {
+        return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
+      }
+      await behaviorTypesSvc.create(db, parsed.data);
+      return { ok: true };
+    }
+
+    if (intent === 'update-behavior-type') {
+      if (!id) return Response.json({ error: 'missing id' }, { status: 400 });
+      const parsed = parsePatch(BehaviorTypeInput, raw);
+      if (!parsed.success) {
+        return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
+      }
+      await behaviorTypesSvc.update(db, id, parsed.data);
+      return { ok: true };
+    }
+
+    if (intent === 'delete-behavior-type') {
+      if (!id) return Response.json({ error: 'missing id' }, { status: 400 });
+      await behaviorTypesSvc.remove(db, id);
+      return { ok: true };
+    }
+
+    if (intent === 'reorder-behavior-types') {
+      let ids: unknown;
+      try {
+        ids = JSON.parse((formData.get('ids') as string) ?? '');
+      } catch {
+        return Response.json({ error: 'invalid ids' }, { status: 400 });
+      }
+      const parsed = BehaviorTypeReorder.safeParse({ ids });
+      if (!parsed.success) {
+        return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
+      }
+      await behaviorTypesSvc.reorder(db, parsed.data.ids);
       return { ok: true };
     }
 
@@ -535,7 +582,9 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
       const parentPortal = await parentPortalSvc.setParentPortal(db, parsed.data);
       return { ok: true, parentPortal };
     }
-  } catch {
+  } catch (e) {
+    // A service refusal carries its own code; everything else here is a UNIQUE violation.
+    if (isValidation(e)) return Response.json({ error: e.message }, { status: 400 });
     return Response.json({ error: 'duplicate' }, { status: 400 });
   }
 

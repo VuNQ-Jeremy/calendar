@@ -170,7 +170,8 @@ export type { MutationDomain };
  *   assessments: scores, behavior, remarks, students, classesLite, assessment types,
  *                remark criteria
  *   flashcards:  topics (list) / topic+words+results+mastery (slug pages)
- *   config:      assessment types, remark criteria, uiPrefs, grade levels
+ *   config:      assessment types, remark criteria, uiPrefs, grade levels, behavior types and
+ *                whether a behaviour record uses each one (so assessments and people stale it)
  *   feedback:    feedback
  *   questions:   questions, grade levels, per-question test-usage counts
  *   tests:       tests, their questions, attempts, classes, students, assessment types, grade levels
@@ -216,6 +217,8 @@ const MUTATION_EFFECTS: Record<MutationDomain, { hard: string[]; stale: string[]
       K.rankings,
       K.garden,
       K.logsNotifications,
+      // Deleting a student takes their behaviour records, which can free a type for deletion.
+      K.config,
     ],
   },
   // routes/materials patches its own cache in its clientAction; 'evmat:' rows
@@ -224,7 +227,8 @@ const MUTATION_EFFECTS: Record<MutationDomain, { hard: string[]; stale: string[]
   // K.rankings ('route:rankings') is a prefix of every 'route:rankings:<month>' key, so one
   // stale-mark covers every month the leaderboard has cached. Scores, behaviour records and
   // monthly remarks are all ý thức or điểm inputs.
-  assessments: { hard: [K.assessments], stale: [K.tests, K.rankings] },
+  // K.config: each behavior type there says whether a record uses it.
+  assessments: { hard: [K.assessments], stale: [K.tests, K.rankings, K.config] },
   // 'route:flashcards' is a prefix of every 'route:flashcards:<slug>' key, so
   // topic CRUD also drops all cached topic pages (slug may have changed).
   // K.garden goes stale too, and not only for topic edits: finishing a round is a

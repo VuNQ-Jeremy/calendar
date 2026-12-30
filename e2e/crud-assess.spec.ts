@@ -139,7 +139,7 @@ test.describe('CRUD: assessments', () => {
     const k = ui(page);
     await page.getByRole('tab', { name: 'Attitude & behavior' }).click();
 
-    // Defaults (type "Late", today's date) are a valid record as-is.
+    // Defaults (the first active type, "Late" after a reset, and today's date) are a valid record as-is.
     await page.getByRole('button', { name: 'Log behavior' }).click();
     await k.textIn('Notes').fill('E2E behavior note');
     let post = k.posted('/assessments');

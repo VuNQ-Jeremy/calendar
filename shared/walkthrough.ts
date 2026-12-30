@@ -244,11 +244,11 @@ export const STORIES: TourStory[] = [
   {
     id: 'setup-config',
     journey: 'setup',
-    title: 'Configure assessment types and remark criteria',
+    title: 'Configure assessment types, behavior types and remark criteria',
     tag: 'write',
     route: '/config',
     account: 'staff',
-    specs: ['crud-config.spec.ts', 'crud-config2.spec.ts'],
+    specs: ['crud-config.spec.ts', 'crud-config2.spec.ts', 'crud-config3.spec.ts'],
     steps: [
       { kind: 'goto', text: 'Open Config', route: '/config' },
       {
@@ -288,7 +288,7 @@ export const STORIES: TourStory[] = [
       { kind: 'submit', text: 'Press Save', target: { button: 'Save' }, post: '/config' },
       {
         kind: 'click',
-        text: 'Cleanup 1 of 2: press Delete on the WALKTHROUGH Effort row. Leave the four seeded criteria and the six seeded assessment types alone — real score rows point at them.',
+        text: 'Cleanup: press Delete on the WALKTHROUGH Effort row. Leave the four seeded criteria and the six seeded assessment types alone — real score rows point at them.',
         target: { button: 'Delete', within: 'WALKTHROUGH Effort' },
         opensDialog: 'Delete criterion?',
       },
@@ -301,9 +301,39 @@ export const STORIES: TourStory[] = [
       { kind: 'check', text: 'Close this modal and open the Assessment types row again' },
       {
         kind: 'click',
-        text: 'Cleanup 2 of 2: press Delete on the WALKTHROUGH Quiz row',
+        text: 'Cleanup: press Delete on the WALKTHROUGH Quiz row',
         target: { button: 'Delete', within: 'WALKTHROUGH Quiz' },
         opensDialog: 'Delete type?',
+      },
+      {
+        kind: 'submit',
+        text: 'Cleanup: confirm with Delete',
+        target: { button: 'Delete' },
+        post: '/config',
+      },
+      { kind: 'check', text: 'Close this modal and open the Behavior types row' },
+      {
+        kind: 'click',
+        text: 'Click Add behavior type',
+        target: { button: 'Add behavior type' },
+        opensDialog: 'Add behavior type',
+      },
+      {
+        kind: 'fill',
+        text: 'Form pre-filled with a placeholder name. Points start at -1.',
+        dialog: 'Add behavior type',
+        fields: [{ field: 'Behavior name', value: 'WALKTHROUGH Talking' }],
+      },
+      { kind: 'submit', text: 'Press Save', target: { button: 'Save' }, post: '/config' },
+      {
+        kind: 'check',
+        text: 'Late, Absent and Missed practice have no Delete button and say why. Do not change the points of a real type here: they apply to every record logged afterwards.',
+      },
+      {
+        kind: 'click',
+        text: 'Cleanup: press Delete on the WALKTHROUGH Talking row',
+        target: { button: 'Delete', within: 'WALKTHROUGH Talking' },
+        opensDialog: 'Delete behavior type?',
       },
       {
         kind: 'submit',

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useLoaderData, useFetcher } from 'react-router';
+import { useLoaderData, useFetcher, useRevalidator } from 'react-router';
 import { DS } from './ds/index.js';
 import { MIcon } from './icons.jsx';
 import { PageHeader, Empty, Modal, MSelect, MDatePicker, useConfirm } from './ui.jsx';
@@ -546,6 +546,31 @@ function AssessmentsScreen() {
     ? studentId
     : (visibleStudents[0]?.id ?? '');
 
+  // The type was turned off or removed after this page loaded. React Router does not revalidate
+  // after a 4xx action, so ask for it, once per response, to drop the type from the picker.
+  const revalidator = useRevalidator();
+  const typeRefused =
+    fetcher.data?.error === 'inactive_type' || fetcher.data?.error === 'unknown_type';
+  const revalidatedFor = React.useRef<unknown>(null);
+  React.useEffect(() => {
+    if (!typeRefused || fetcher.state !== 'idle' || revalidatedFor.current === fetcher.data) return;
+    revalidatedFor.current = fetcher.data;
+    void revalidator.revalidate();
+  }, [typeRefused, fetcher.state, fetcher.data, revalidator]);
+
+  /** Drop the last response, and with it the "Not saved" alert. A busy fetcher would be aborted. */
+  const clearRefusal = () => {
+    if (fetcher.state === 'idle') fetcher.reset();
+  };
+  // Whose record the last save was. A refusal that arrives after a switch is not the new student's.
+  const savedFor = React.useRef('');
+  const alertStudent = React.useRef(activeStudentId);
+  React.useEffect(() => {
+    if (alertStudent.current === activeStudentId) return;
+    alertStudent.current = activeStudentId;
+    clearRefusal();
+  });
+
   if (!students.length) {
     return (
       <div className="content">
@@ -614,8 +639,13 @@ function AssessmentsScreen() {
       notes: '',
     });
 
+  const openBehavior = (draft: BehaviorDraft) => {
+    clearRefusal();
+    setBehaviorModal(draft);
+  };
+
   const openNewBehavior = () =>
-    setBehaviorModal({
+    openBehavior({
       studentId: activeStudentId,
       date: today,
       type: activeTypes[0]?.key ?? '',
@@ -638,6 +668,7 @@ function AssessmentsScreen() {
   };
 
   const saveBehavior = (f: BehaviorDraft) => {
+    savedFor.current = f.studentId;
     const fd = new FormData();
     fd.set('intent', f.id ? 'update-behavior' : 'create-behavior');
     if (f.id) fd.set('id', f.id);
@@ -940,7 +971,7 @@ function AssessmentsScreen() {
         </div>
       ) : tab === 'behavior' ? (
         <>
-          {(fetcher.data?.error === 'inactive_type' || fetcher.data?.error === 'unknown_type') && (
+          {typeRefused && savedFor.current === activeStudentId && (
             <div role="alert" style={{ color: 'var(--danger)', fontWeight: 700 }}>
               {t('bh_save_refused')}
             </div>
@@ -1028,7 +1059,7 @@ function AssessmentsScreen() {
                       label={t('edit')}
                       size="sm"
                       onClick={() =>
-                        setBehaviorModal({
+                        openBehavior({
                           id: r.id,
                           studentId: r.studentId,
                           date: r.date,

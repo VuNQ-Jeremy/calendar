@@ -117,10 +117,19 @@ function crudDoc(cfg: {
   deleteResult?: z.ZodType;
   listQuery?: ParamDoc[];
   listNote?: string;
+  /** Service refusals a create or update can answer with, beyond the shared ones. */
+  writeRefusal?: string;
 }): PathDoc[] {
   const plural = cfg.plural ?? `${cfg.entity}s`;
   const write = cfg.level;
   const read = cfg.readLevel ?? cfg.level;
+
+  const created: Record<number, ResponseDoc> = {
+    200: ok(cfg.createResult ?? cfg.row, `The ${cfg.entity} as stored.`),
+  };
+  if (cfg.writeRefusal) {
+    created[400] = err('invalid_json', `the body was not parseable JSON. ${cfg.writeRefusal}`);
+  }
 
   const collection: OperationDoc[] = [
     {
@@ -136,9 +145,7 @@ function crudDoc(cfg: {
       auth: write,
       summary: `Create a ${cfg.entity}`,
       request: { schema: cfg.input },
-      responses: {
-        200: ok(cfg.createResult ?? cfg.row, `The ${cfg.entity} as stored.`),
-      },
+      responses: created,
     },
   ];
 
@@ -152,7 +159,10 @@ function crudDoc(cfg: {
       request: { schema: cfg.input, patch: true },
       responses: {
         200: ok(cfg.updateResult ?? cfg.row, `The ${cfg.entity} after the change.`),
-        400: err('missing_id', 'no `:id` and no `?id=`'),
+        400: err(
+          'missing_id',
+          'no `:id` and no `?id=`' + (cfg.writeRefusal ? `. ${cfg.writeRefusal}` : ''),
+        ),
       },
     });
   } else {
@@ -616,6 +626,8 @@ const collections: PathDoc[] = [
     input: BehaviorRecordInput,
     row: c.BehaviorRecordRow,
     entity: 'behaviour record',
+    writeRefusal:
+      '`unknown_type`: the school has no such behavior type. `inactive_type`: the type is turned off (an edit that keeps the type is not checked).',
   }),
   ...crudDoc({
     routePattern: 'api/assessments/remarks/:id?',

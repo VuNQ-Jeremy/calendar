@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0407 — 2026-12-30
+Config has a Behavior types section: add, rename, recolor, reorder, turn off, and set ranking points
+
 ## v0.0406 — 2026-12-30
 The phone app reads behavior types from the school's list
 
