@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0415 — 2026-12-30
+Database: scores can record how many questions they were out of, and students can be hidden from a class's score sheet (preparation).
+
 ## v0.0414 — 2026-12-30
 Class score sheet: scores save by themselves, and the class dropdown and unit cards share one compact row.
 

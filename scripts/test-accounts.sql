@@ -105,6 +105,7 @@ DELETE FROM mock_exam_results;
 DELETE FROM mock_exams;
 DELETE FROM unit_test_scores;
 DELETE FROM unit_tests;
+DELETE FROM score_hidden_students;
 DELETE FROM class_curricula;
 DELETE FROM curriculum_units;
 DELETE FROM vocab_curricula;
