@@ -1,6 +1,6 @@
 # Configurable behavior types: design
 
-**Date:** 2026-12-29 · **Status:** design approved in chat, spec awaiting review ·
+**Date:** 2026-12-29 · **Status:** approved 2026-12-30 ·
 **Tier:** Native/infra (D1 migration; no native mobile change)
 
 ## Problem
@@ -23,7 +23,7 @@ the points for each type.
 | 7 | Protected types | `late`, `absent` and `missing_practice` cannot be deleted. `missing_practice` cannot be turned off either. |
 | 8 | Names | A built-in type shows its Vietnamese/English name until renamed. A renamed or custom type has one name for both languages. |
 
-Added while writing this spec, not yet discussed:
+Added while writing this spec, approved with it:
 
 | # | Question | Decision |
 |---|---|---|
@@ -32,7 +32,10 @@ Added while writing this spec, not yet discussed:
 
 ## Data
 
-### Migration 0058 (push 1, with the Drizzle schema only)
+### Migration 0061 (push 1, alone)
+
+The Drizzle schema waits for push 2. Drizzle names every column it reads, so a schema that already
+lists `points` would break `/assessments` if the Worker deployed before the migration.
 
 ```sql
 CREATE TABLE behavior_types (
@@ -58,10 +61,10 @@ ALTER TABLE behavior_records ADD COLUMN points REAL;
 - No foreign key from records to types. The service enforces the link, and deletion is blocked
   while a record uses the type.
 
-### Migration 0059 (push 2, data only)
+### Migration 0062 (next push, data only)
 
 Between the two pushes the old code still writes records without points, and a new school gets no
-types. Migration 0059 repeats the seed with `INSERT OR IGNORE` and the backfill with
+types. Migration 0062 repeats the seed with `INSERT OR IGNORE` and the backfill with
 `WHERE points IS NULL`. It is safe in either order with the deploy, because the new code reads a
 NULL as the built-in default for that key.
 
@@ -108,7 +111,7 @@ and audited as `behavior_type`. Extra rules:
 
 - `BEHAVIOR_META` and `BEHAVIOR_TYPES` stay as the built-in defaults: slug, i18n key, color,
   points. `NEGATIVE_TYPES` is removed. Code asks for the sign of the points instead.
-- New helper `behaviorLabel(type, t)`: custom name, else the translated built-in name, else "Khác".
+- New helper `behaviorView(types, key, t)` returns label and color: custom name, else the translated built-in name, else "Khác".
 - `behaviorComponent` takes the records' points, not type names: start at 10, add the points,
   clamp to 0–10, round to 1 decimal.
 - Records with 0 points are ignored. A student whose only records are 0-point notes has no
@@ -162,13 +165,13 @@ Unit, worker and e2e suites stay manual-only.
 
 ## Rollout
 
-1. Push 1: migration 0058 and the Drizzle schema. Wait for Actions to succeed, then confirm
-   the migration is applied.
-2. Push 2: everything else, with migration 0059.
+1. Push 1: migration 0061 alone. Wait for Actions to succeed, then confirm the migration is applied.
+2. Then the code, in small pushes that are each safe to deploy. Migration 0062 goes with the first.
+   The admin section goes last, so no custom type exists before every reader understands it.
 3. Phones: OTA to `preview`. The publish job needs the `EXPO_TOKEN` secret, or an approved manual
    publish.
 
-**Rolling back push 2:** the old code ignores the new table and column. Custom types show as "Khác"
+**Rolling back the code:** the old code ignores the new table and column. Custom types show as "Khác"
 and stop counting in rankings until the code is restored. No data is lost.
 
 ## Out of scope
