@@ -298,6 +298,16 @@ export function parsePastedColumn(text: string): string[] {
     .map((line) => line.split('\t')[0].trim());
 }
 
+export const MAX_QUESTION_COUNT = 500;
+
+/** A typed number of questions: null when blank, undefined when it is not a whole number in range. */
+export function parseQuestionCount(text: string): number | null | undefined {
+  const s = text.trim();
+  if (s === '') return null;
+  const n = /^\d{1,3}$/.test(s) ? Number(s) : 0;
+  return n >= 1 && n <= MAX_QUESTION_COUNT ? n : undefined;
+}
+
 /** Score ranges for the spread chart, best first: `from` inclusive, up to the band above it. */
 export const SCORE_BANDS = [
   { id: '9', from: 9 },

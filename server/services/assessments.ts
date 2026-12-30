@@ -1,9 +1,18 @@
 import { eq, and, asc } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-import { scoreRecords, behaviorRecords, curriculumUnits, monthlyRemarks } from '../db/schema';
+import {
+  scoreRecords,
+  behaviorRecords,
+  classes,
+  curriculumUnits,
+  monthlyRemarks,
+  scoreHiddenStudents,
+  students,
+} from '../db/schema';
 import type { TenantDb } from '../db/index';
 import type {
   ClassScoresInput,
+  ScoreHiddenInput,
   ScoreRecordInput,
   BehaviorRecordInput,
   MonthlyRemarkInput,
@@ -29,6 +38,8 @@ export type ScoreRow = {
   assessmentTypeId: string | null;
   /** The unit it was scored for on the whole-class sheet; null for every other score. */
   unitId: string | null;
+  /** How many questions the score was out of; null when not recorded. */
+  questionCount: number | null;
   notes: string | null;
 };
 
@@ -51,6 +62,7 @@ function mapScore(r: typeof scoreRecords.$inferSelect): ScoreRow {
     score: r.score,
     assessmentTypeId: r.assessmentTypeId,
     unitId: r.unitId,
+    questionCount: r.questionCount,
     notes: r.notes,
   };
 }
@@ -183,7 +195,12 @@ export async function saveClassScores(db: TenantDb, input: ClassScoresInput): Pr
       );
       continue;
     }
-    const fields = { score: e.score, notes: e.notes || null };
+    const fields = {
+      score: e.score,
+      questionCount:
+        e.questionCount === undefined ? (before?.questionCount ?? null) : e.questionCount,
+      notes: e.notes || null,
+    };
     if (before) {
       const after = { ...before, ...fields };
       if (sameJson(before, after)) continue;
@@ -215,6 +232,46 @@ export async function saveClassScores(db: TenantDb, input: ClassScoresInput): Pr
   if (!ops.length) return;
   await db.batch(ops as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
   for (const audit of audits) audit();
+}
+
+/** Every (class, student) hidden from that class's score sheet. */
+export async function listScoreHidden(
+  db: TenantDb,
+): Promise<{ classId: string; studentId: string }[]> {
+  return db.raw
+    .select({ classId: scoreHiddenStudents.classId, studentId: scoreHiddenStudents.studentId })
+    .from(scoreHiddenStudents)
+    .where(db.own(scoreHiddenStudents));
+}
+
+/** Hide or show one student. Doing either twice is harmless. Scores are never touched. */
+export async function setScoreHidden(db: TenantDb, input: ScoreHiddenInput): Promise<void> {
+  const { classId, studentId, hidden } = input;
+  const [cls, student] = await db.batch([
+    db.raw
+      .select({ id: classes.id })
+      .from(classes)
+      .where(db.own(classes, eq(classes.id, classId))),
+    db.raw
+      .select({ id: students.id })
+      .from(students)
+      .where(db.own(students, eq(students.id, studentId))),
+  ]);
+  if (!cls[0] || !student[0]) throw Response.json({ error: 'not_found' }, { status: 404 });
+  if (hidden) {
+    await db.insert(scoreHiddenStudents).values({ classId, studentId }).onConflictDoNothing();
+  } else {
+    await db.delete(
+      scoreHiddenStudents,
+      and(eq(scoreHiddenStudents.classId, classId), eq(scoreHiddenStudents.studentId, studentId)),
+    );
+  }
+  record({
+    action: 'update',
+    entityType: 'class',
+    entityId: classId,
+    after: { scoreSheet: { studentId, hidden } },
+  });
 }
 
 export async function listBehavior(db: TenantDb): Promise<BehaviorRow[]> {

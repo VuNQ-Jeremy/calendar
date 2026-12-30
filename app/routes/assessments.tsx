@@ -18,6 +18,7 @@ import * as curriculaSvc from '../../server/services/vocab-curricula';
 import * as behaviorTypesSvc from '../../server/services/behavior-types';
 import {
   ClassScoresInput,
+  ScoreHiddenInput,
   ScoreRecordInput,
   BehaviorRecordInput,
   MonthlyRemarkInput,
@@ -41,6 +42,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     behaviorTypes,
     curricula,
     allUnits,
+    hidden,
   ] = await Promise.all([
     assessSvc.listScores(db),
     assessSvc.listBehavior(db),
@@ -52,6 +54,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     behaviorTypesSvc.list(db),
     curriculaSvc.list(db),
     curriculaSvc.listUnits(db),
+    assessSvc.listScoreHidden(db),
   ]);
   return {
     scores,
@@ -62,6 +65,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     types,
     criteria,
     behaviorTypes,
+    hidden,
     books: curricula.map((c) => ({
       id: c.id,
       name: c.name,
@@ -122,6 +126,18 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
     // Returned, not thrown, so the sheet stays up with its typing.
     try {
       await assessSvc.saveClassScores(db, parsed.data);
+    } catch (err) {
+      if (err instanceof Response) return err;
+      throw err;
+    }
+    return { ok: true };
+  }
+
+  if (intent === 'set-score-hidden') {
+    const parsed = ScoreHiddenInput.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
+    try {
+      await assessSvc.setScoreHidden(db, parsed.data);
     } catch (err) {
       if (err instanceof Response) return err;
       throw err;
@@ -198,7 +214,9 @@ export async function clientAction({ request, serverAction }: ClientActionFuncti
     // unmount the screen, taking a whole class of typed scores with it. The cache is left alone
     // for the same reason: dropping it makes the follow-up reload hit the same dead network and
     // throw. A Response is a redirect (signed out) and still has to go through.
-    if (intent === 'save-class-scores' && !(err instanceof Response)) {
+    // Hiding a student happens on that same sheet.
+    const onSheet = intent === 'save-class-scores' || intent === 'set-score-hidden';
+    if (onSheet && !(err instanceof Response)) {
       return { error: 'save failed' };
     }
     invalidateAfterMutation('assessments');

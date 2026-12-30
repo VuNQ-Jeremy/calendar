@@ -5,6 +5,7 @@ import {
   PRONOUNCE_CURVES,
   type PronounceCurve,
 } from './logic/flashcards';
+import { MAX_QUESTION_COUNT } from './logic/assess';
 import { isValidRangesCsv, normalizeRangesCsv } from './logic/vocab-batches';
 
 /**
@@ -262,6 +263,14 @@ export const MockResultsInput = z.object({
 });
 export type MockResultsInput = z.infer<typeof MockResultsInput>;
 
+/** Hide a student from a class's score sheet, or bring them back. */
+export const ScoreHiddenInput = z.object({
+  classId: z.string().min(1),
+  studentId: z.string().min(1),
+  hidden: FormBool,
+});
+export type ScoreHiddenInput = z.infer<typeof ScoreHiddenInput>;
+
 /** One unit scored for a whole class in a single save. A null score deletes that student's record. */
 export const ClassScoresInput = z.object({
   classId: z.string().min(1),
@@ -275,6 +284,8 @@ export const ClassScoresInput = z.object({
         id: z.string().nullish(),
         studentId: z.string().min(1),
         score: z.number().min(0).max(10).nullable(),
+        /** Out of how many questions. Left out: whatever is stored stays. */
+        questionCount: z.number().int().min(1).max(MAX_QUESTION_COUNT).nullish(),
         notes: z.string().trim().max(2000).nullish(),
       }),
     )

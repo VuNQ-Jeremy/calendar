@@ -109,6 +109,10 @@ test.describe('CRUD: assessments', () => {
     await boxes.nth(0).press('Enter');
     await expect(boxes.nth(1)).toBeFocused();
     // Nothing to press: the score saves itself.
+    await expect(savedRows).toHaveCount(1);
+    // Out of 20 questions; the scores that follow start with the same count.
+    const counts = page.locator('.assess-class__table [data-questions]');
+    await counts.nth(0).fill('20');
     await expect(card('E2E Beta')).toContainText('1/3');
     await expect(savedRows).toHaveCount(1);
 
@@ -131,6 +135,21 @@ test.describe('CRUD: assessments', () => {
     await expect(card('E2E Beta')).toHaveAttribute('aria-pressed', 'true');
     await expect(card('E2E Beta')).toContainText('3/3');
     await expect(boxes.nth(0)).toHaveValue('8.5');
+    for (let i = 0; i < 3; i++) await expect(counts.nth(i)).toHaveValue('20');
+
+    // Hide a student: gone from the list and the count, kept after a reload, then brought back.
+    let post = k.posted('/assessments');
+    await page.getByRole('button', { name: 'Hide Mia Chen' }).click();
+    await post;
+    await expect(row('Mia Chen')).toHaveCount(0);
+    await expect(card('E2E Beta')).toContainText('2/2');
+    await openSheet();
+    await expect(row('Mia Chen')).toHaveCount(0);
+    post = k.posted('/assessments');
+    await page.getByRole('button', { name: 'Show Mia Chen again' }).click();
+    await post;
+    await expect(row('Mia Chen')).toHaveCount(1);
+    await expect(card('E2E Beta')).toContainText('3/3');
     await card('E2E Alpha').click();
     await expect(boxes.nth(0)).toHaveValue('');
     await card('E2E Beta').click();

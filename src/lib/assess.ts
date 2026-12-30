@@ -23,6 +23,7 @@ export {
   classTestAverages,
   monthWeekStarts,
   parsePastedColumn,
+  parseQuestionCount,
   scoreBandId,
   scoreColorId,
   scoreStats,

@@ -572,6 +572,8 @@ export const scoreRecords = sqliteTable(
     }),
     /** Set by the whole-class sheet, which scores a unit; see migrations/0063. RESTRICT, as on unit_tests. */
     unitId: text('unit_id').references(() => curriculumUnits.id, { onDelete: 'restrict' }),
+    /** How many questions the score was out of; null when not recorded. Never changes the score. */
+    questionCount: integer('question_count'),
     notes: text('notes'),
   },
   (t) => [
@@ -580,6 +582,25 @@ export const scoreRecords = sqliteTable(
     index('idx_score_records_type').on(t.assessmentTypeId),
     index('idx_score_records_unit').on(t.unitId),
     index('idx_score_records_tenant_date').on(t.tenantId, t.date),
+  ],
+);
+
+/** Students left off a class's score sheet; see migrations/0064. They stay in the class. */
+export const scoreHiddenStudents = sqliteTable(
+  'score_hidden_students',
+  {
+    tenantId: text('tenant_id').notNull(),
+    classId: text('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    studentId: text('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.classId, t.studentId] }),
+    index('idx_score_hidden_students_tenant').on(t.tenantId),
+    index('idx_score_hidden_students_student').on(t.studentId),
   ],
 );
 

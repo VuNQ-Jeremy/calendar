@@ -10,8 +10,9 @@
  * so switching class or unit mid-way keeps each unit's scores apart.
  */
 import React from 'react';
-import { Link, useBlocker, useFetcher } from 'react-router';
+import { Link, useBlocker, useFetcher, useFetchers, useSubmit } from 'react-router';
 import { DS } from '../ds/index.js';
+import { MIcon } from '../icons.jsx';
 import { Empty, MSelect, useConfirm } from '../ui.jsx';
 import { colorOf } from '../lib/core.js';
 import { useLang } from '../lib/i18n.jsx';
@@ -20,6 +21,7 @@ import {
   SCORE_BANDS,
   classTestAverages,
   parsePastedColumn,
+  parseQuestionCount,
   scoreBandId,
   scoreColorId,
   scoresForUnit,
@@ -35,13 +37,13 @@ import type { StudentRow } from '../../server/services/people.js';
 import type { ClassLite } from '../../server/services/classes.js';
 import type { AssessmentTypeRow } from '../../server/services/assessment-types.js';
 
-const { Card, Button, Avatar } = DS;
+const { Card, Button, Avatar, IconButton } = DS;
 
 /** How many tests the class-average chart shows before the oldest drop off. */
 const TREND_TESTS = 6;
 
 /** `saved`: stored already, and only kept because the row is still being typed in. */
-type Cell = { score: string; notes: string; saved?: boolean };
+type Cell = { score: string; questions: string; notes: string; saved?: boolean };
 /** student id -> what was typed. */
 type SheetDraft = Record<string, Cell>;
 type SaveState = 'idle' | 'saved' | 'failed';
@@ -56,21 +58,30 @@ const BAND_COLOR: Record<ScoreBandId, string> = {
   '0': 'var(--rose-400)',
 };
 
-const sameCell = (a: Cell, b: Cell) => a.score === b.score && a.notes === b.notes;
+const sameCell = (a: Cell, b: Cell) =>
+  a.score === b.score && a.questions === b.questions && a.notes === b.notes;
 
 /** What a typed row comes to, next to the record it already has. */
 function readCell(cell: Cell, was: ScoreRow | undefined) {
   const parsed = parseScore(cell.score);
-  const bad = parsed === undefined;
+  const questions = parseQuestionCount(cell.questions);
+  const badScore = parsed === undefined;
+  const badQuestions = questions === undefined;
+  const bad = badScore || badQuestions;
   const value = parsed ?? null;
-  // A note with no score has nothing to be stored on. Ask for the score, don't drop the note.
-  const orphan = !bad && value === null && !was && cell.notes.trim() !== '';
+  // A note or a question count with no score has nothing to be stored on. Ask for the score, don't
+  // drop the rest.
+  const orphan = !bad && value === null && !was && (cell.notes.trim() !== '' || questions !== null);
   const changed =
     !cell.saved &&
     !bad &&
     !orphan &&
-    (was ? value !== was.score || cell.notes.trim() !== (was.notes ?? '').trim() : value !== null);
-  return { value, bad, orphan, changed };
+    (was
+      ? value !== was.score ||
+        questions !== was.questionCount ||
+        cell.notes.trim() !== (was.notes ?? '').trim()
+      : value !== null);
+  return { value, questions, badScore, badQuestions, bad, orphan, changed };
 }
 
 /**
@@ -158,6 +169,7 @@ export function useScoreSheet(scores: ScoreRow[], today: string) {
           id: r.was?.id ?? null,
           studentId: r.studentId,
           score: r.value,
+          questionCount: r.questions ?? null,
           notes: r.cell.notes.trim() || null,
         })),
       };
@@ -254,6 +266,7 @@ export function ClassScoring({
   types,
   books,
   units,
+  hidden,
   today,
   classId,
   onClass,
@@ -266,6 +279,8 @@ export function ClassScoring({
   types: AssessmentTypeRow[];
   books: ScoreBook[];
   units: ScoreUnit[];
+  /** Who is left off which class's sheet. */
+  hidden: { classId: string; studentId: string }[];
   today: string;
   classId: string;
   onClass: (id: string) => void;
@@ -306,9 +321,36 @@ export function ClassScoring({
     return u ? `${t('vc_unit_badge', { n: u.unitNo })} · ${u.name}` : '';
   };
 
+  const submit = useSubmit();
+  // Who is hidden right now, counting the clicks still on their way to the server.
+  const hiddenIds = new Set(hidden.filter((h) => h.classId === classId).map((h) => h.studentId));
+  for (const { formData: fd } of useFetchers()) {
+    if (fd?.get('intent') !== 'set-score-hidden' || fd.get('classId') !== classId) continue;
+    if (fd.get('hidden') === 'true') hiddenIds.add(String(fd.get('studentId')));
+    else hiddenIds.delete(String(fd.get('studentId')));
+  }
+  const setHidden = (studentId: string, hide: boolean) => {
+    // The row goes away with the focus still in it, so no blur will say it was left.
+    sheet.setEditing(null);
+    setLeftOver(0);
+    void submit(
+      { intent: 'set-score-hidden', classId, studentId, hidden: String(hide) },
+      {
+        action: '/assessments',
+        method: 'post',
+        navigate: false,
+        // One per student: a second click must not cancel the first.
+        fetcherKey: `score-hidden|${classId}|${studentId}`,
+      },
+    );
+  };
+  const inClass = students.filter((s) => s.classIds.includes(classId));
+  const away = inClass.filter((s) => hiddenIds.has(s.id));
+  const hiddenKey = [...hiddenIds].sort().join('|');
   const roster = React.useMemo(
-    () => students.filter((s) => s.classIds.includes(classId)),
-    [students, classId],
+    () => students.filter((s) => s.classIds.includes(classId) && !hiddenIds.has(s.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `hiddenKey` is `hiddenIds` by value
+    [students, classId, hiddenKey],
   );
   const saved = React.useMemo(
     () => scoresForUnit(scores, classId, unitId),
@@ -332,7 +374,11 @@ export function ClassScoring({
 
   const savedCell = (studentId: string): Cell => {
     const r = saved.get(studentId);
-    return { score: r ? String(r.score) : '', notes: r?.notes ?? '' };
+    return {
+      score: r ? String(r.score) : '',
+      questions: r?.questionCount ? String(r.questionCount) : '',
+      notes: r?.notes ?? '',
+    };
   };
   const rows = roster.map((student) => {
     const was = saved.get(student.id);
@@ -358,21 +404,51 @@ export function ClassScoring({
     sheet.edit(key, next);
   };
 
-  const focusRow = (i: number) => {
-    const el = tableRef.current?.querySelectorAll<HTMLInputElement>('[data-score]')[i];
+  /**
+   * The question count a new score starts with: the one on the nearest row above, else below. A class
+   * nearly always sits the same test, so typing it once is enough.
+   */
+  const usualCount = (i: number) => {
+    const has = (r: (typeof rows)[number]) => r.value !== null && r.questions;
+    const near = rows.slice(0, i).toReversed().find(has) ?? rows.slice(i + 1).find(has);
+    return near ? String(near.questions) : '';
+  };
+  const scorePatch = (i: number, score: string): Partial<Cell> => {
+    const { cell, was } = rows[i]!;
+    if (was) return { score };
+    const usual = usualCount(i);
+    if (cell.score === '' && cell.questions === '') return { score, questions: usual };
+    // Taken back: the count that was filled in for it goes too.
+    if (score === '' && cell.questions === usual) return { score, questions: '' };
+    return { score };
+  };
+
+  const focusRow = (i: number, field: 'score' | 'questions') => {
+    const el = tableRef.current?.querySelectorAll<HTMLInputElement>(`[data-${field}]`)[i];
     el?.focus();
     el?.select();
   };
 
-  const onPaste = (e: React.ClipboardEvent, i: number) => {
+  const onMove = (e: React.KeyboardEvent, i: number, field: 'score' | 'questions') => {
+    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      focusRow(i + 1, field);
+    } else if (e.key === 'ArrowUp' && i > 0) {
+      e.preventDefault();
+      focusRow(i - 1, field);
+    }
+  };
+
+  const onPaste = (e: React.ClipboardEvent, i: number, field: 'score' | 'questions') => {
     const values = parsePastedColumn(e.clipboardData.getData('text'));
     if (values.length < 2) return; // a single value pastes like ordinary text
     e.preventDefault();
     const cells: Record<string, Partial<Cell>> = {};
-    values.forEach((score, j) => {
+    values.forEach((value, j) => {
       const student = roster[i + j];
       // A blank cell leaves the row alone; it must not wipe a score that is already saved.
-      if (student && score !== '') cells[student.id] = { score };
+      if (student && value !== '')
+        cells[student.id] = field === 'score' ? scorePatch(i + j, value) : { questions: value };
     });
     put(cells);
     setLeftOver(values.slice(roster.length - i).filter((v) => v !== '').length);
@@ -389,7 +465,8 @@ export function ClassScoring({
   ].slice(-TREND_TESTS);
 
   const status = (r: (typeof rows)[number]) => {
-    if (r.bad) return { text: t('assess_row_bad'), tone: 'is-bad' };
+    if (r.badScore) return { text: t('assess_row_bad'), tone: 'is-bad' };
+    if (r.badQuestions) return { text: t('assess_row_bad_questions'), tone: 'is-bad' };
     if (r.orphan) return { text: t('assess_row_orphan'), tone: 'is-bad' };
     if (r.changed && sheet.saving) return { text: t('assess_saving'), tone: 'is-pending' };
     if (r.changed && r.value === null) return { text: t('assess_row_delete'), tone: 'is-bad' };
@@ -456,7 +533,7 @@ export function ClassScoring({
             </Link>
           </p>
         </Card>
-      ) : !roster.length ? (
+      ) : !inClass.length ? (
         <Card>
           <Empty icon="users" title={t('assess_class_empty')} sub={t('assess_class_empty_sub')} />
         </Card>
@@ -481,12 +558,30 @@ export function ClassScoring({
                 </span>
                 <span>{t('assess_sheet_paste')}</span>
               </div>
+              {away.length > 0 && (
+                <div className="assess-class__hidden" role="group" aria-label={t('assess_hidden')}>
+                  <span>{t('assess_hidden')}</span>
+                  {away.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-label={t('assess_unhide', { name: s.name })}
+                      title={t('assess_unhide', { name: s.name })}
+                      onClick={() => setHidden(s.id, false)}
+                    >
+                      {s.name}
+                      <MIcon name="eye" size={14} />
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="assess-class__scroll">
                 <table ref={tableRef} className="assess-class__table">
                   <thead>
                     <tr>
                       <th scope="col">{t('assess_student')}</th>
                       <th scope="col">{t('assess_score')}</th>
+                      <th scope="col">{t('assess_questions')}</th>
                       <th scope="col">{t('assess_last_score')}</th>
                       <th scope="col">{t('assess_notes')}</th>
                       <th scope="col">{t('assess_status')}</th>
@@ -495,7 +590,7 @@ export function ClassScoring({
                   <tbody>
                     {rows.map((r, i) => {
                       const { student, cell } = r;
-                      const c = r.bad
+                      const c = r.badScore
                         ? colorOf('rose')
                         : r.value === null
                           ? null
@@ -511,6 +606,13 @@ export function ClassScoring({
                             <span className="assess-class__student">
                               <Avatar name={student.name} color={student.color} size="sm" />
                               {student.name}
+                              <IconButton
+                                label={t('assess_hide', { name: student.name })}
+                                size="sm"
+                                onClick={() => setHidden(student.id, true)}
+                              >
+                                <MIcon name="eyeOff" size={15} />
+                              </IconButton>
                             </span>
                           </th>
                           <td>
@@ -520,24 +622,30 @@ export function ClassScoring({
                               inputMode="decimal"
                               autoComplete="off"
                               aria-label={t('assess_score_for', { name: student.name })}
-                              aria-invalid={r.bad}
+                              aria-invalid={r.badScore}
                               value={cell.score}
                               style={
                                 c
                                   ? { background: c.soft, color: c.ink, borderColor: c.base }
                                   : undefined
                               }
-                              onChange={(e) => put({ [student.id]: { score: e.target.value } })}
-                              onPaste={(e) => onPaste(e, i)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === 'ArrowDown') {
-                                  e.preventDefault();
-                                  focusRow(i + 1);
-                                } else if (e.key === 'ArrowUp' && i > 0) {
-                                  e.preventDefault();
-                                  focusRow(i - 1);
-                                }
-                              }}
+                              onChange={(e) => put({ [student.id]: scorePatch(i, e.target.value) })}
+                              onPaste={(e) => onPaste(e, i, 'score')}
+                              onKeyDown={(e) => onMove(e, i, 'score')}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              data-questions
+                              className="mochi-input assess-class__score"
+                              inputMode="numeric"
+                              autoComplete="off"
+                              aria-label={t('assess_questions_for', { name: student.name })}
+                              aria-invalid={r.badQuestions}
+                              value={cell.questions}
+                              onChange={(e) => put({ [student.id]: { questions: e.target.value } })}
+                              onPaste={(e) => onPaste(e, i, 'questions')}
+                              onKeyDown={(e) => onMove(e, i, 'questions')}
                             />
                           </td>
                           <td>{lastScore.get(student.id) ?? '-'}</td>

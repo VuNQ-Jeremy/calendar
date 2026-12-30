@@ -50,6 +50,7 @@ interface AssessLoaderData {
   behaviorTypes: BehaviorTypeRow[];
   books: ScoreBook[];
   units: ScoreUnit[];
+  hidden: { classId: string; studentId: string }[];
   criteria: RemarkCriterionRow[];
 }
 
@@ -532,6 +533,7 @@ function AssessmentsScreen() {
     behaviorTypes,
     books,
     units,
+    hidden,
   } = useLoaderData() as AssessLoaderData;
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const { t, lang } = useLang();
@@ -887,6 +889,7 @@ function AssessmentsScreen() {
           types={types}
           books={books}
           units={units}
+          hidden={hidden}
           today={today}
           classId={sheetClassId}
           onClass={setClassFilter}
@@ -950,6 +953,9 @@ function AssessmentsScreen() {
                         <MIcon name="clock" size={14} />
                         {fmtShort(r.date)}
                       </span>
+                      {r.questionCount != null && (
+                        <span>{t('assess_n_questions', { n: r.questionCount })}</span>
+                      )}
                     </div>
                     {r.notes && (
                       <div

@@ -6,6 +6,7 @@ import {
   classTestAverages,
   monthWeekStarts,
   parsePastedColumn,
+  parseQuestionCount,
   scoreBandId,
   scoreColorId,
   scoreStats,
@@ -33,6 +34,7 @@ function score(date: string, value: number): ScoreRow {
     score: value,
     assessmentTypeId: null,
     unitId: null,
+    questionCount: null,
     notes: null,
   };
 }
@@ -247,6 +249,11 @@ describe('scoreBandId()', () => {
 });
 
 describe('whole-class tests', () => {
+  it('reads a number of questions: blank is none, out of range or not whole is refused', () => {
+    expect([' 20 ', '', '1', '500'].map(parseQuestionCount)).toEqual([20, null, 1, 500]);
+    for (const s of ['0', '501', '2.5', '-3', 'ten']) expect(parseQuestionCount(s)).toBeUndefined();
+  });
+
   const rec = (studentId: string, date: string, value: number, unitId: string | null = null) => ({
     studentId,
     classId: 'c1',

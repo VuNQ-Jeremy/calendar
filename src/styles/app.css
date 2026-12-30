@@ -1609,9 +1609,36 @@ body {
   min-height: 0;
   overflow: auto;
 }
+.assess-class__hidden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-4) var(--space-3);
+  font-size: var(--text-xs);
+}
+.assess-class__hidden button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.assess-class__hidden button:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-soft-ink);
+}
 .assess-class__table {
   width: 100%;
-  min-width: 600px;
+  min-width: 700px;
   border-collapse: separate;
   border-spacing: 0;
   font-size: var(--text-sm);
@@ -1635,8 +1662,8 @@ body {
 .assess-class__table th:first-child {
   padding-left: var(--space-4);
 }
-.assess-class__table th:nth-child(4) {
-  width: 36%;
+.assess-class__table th:nth-child(5) {
+  width: 30%;
 }
 .assess-class__table tbody tr:last-child > * {
   border-bottom: none;
@@ -1651,6 +1678,17 @@ body {
   color: var(--text-strong);
   font-weight: var(--fw-semibold);
   white-space: nowrap;
+}
+/* Focusing the row re-renders it, and a re-render swaps the icon's paths. Pressed on a path, the click
+   would lose its target and never fire, so the button itself has to be what is pressed. */
+.assess-class__student .mochi-icon-btn svg {
+  pointer-events: none;
+}
+/* the hide button keeps out of the way until its row is used; touch screens always show it */
+@media (hover: hover) {
+  .assess-class__table tr:not(:hover, :focus-within) .assess-class__student .mochi-icon-btn {
+    opacity: 0.35;
+  }
 }
 .assess-class__score.mochi-input {
   width: 84px;
