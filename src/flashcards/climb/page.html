@@ -242,7 +242,7 @@
       /* The settings panel covers the left of the window, so the map gets the rest: the whole path shows. */
       @media (min-width: 861px) {
         body[data-v='setup'] #map {
-          margin-left: min(620px, 50vw);
+          margin-left: calc(0.8 * min(620px, 50vw));
         }
       }
     </style>
@@ -697,6 +697,12 @@
         flex: 1 1 200px;
         font-size: 22px;
         min-height: 60px;
+      }
+      /* Scaled as a whole; #map's left margin above uses the same 0.8. */
+      @media (min-width: 861px) {
+        #setup {
+          zoom: 0.8;
+        }
       }
       @media (max-width: 860px) {
         #setup {
