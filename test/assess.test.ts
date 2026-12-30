@@ -4,6 +4,8 @@ import {
   bucketBehaviorByWeek,
   bucketBehaviorByWeekInMonth,
   classTestAverages,
+  inOrder,
+  moveId,
   monthWeekStarts,
   parsePastedColumn,
   parseQuestionCount,
@@ -245,6 +247,25 @@ describe('scoreBandId()', () => {
       '0',
       '0',
     ]);
+  });
+});
+
+describe('the order of the score sheet', () => {
+  it('follows the saved order, with newcomers last and leavers ignored', () => {
+    const students = ['a', 'b', 'new', 'c'].map((id) => ({ id }));
+    expect(inOrder(students, ['c', 'gone', 'a', 'b']).map((s) => s.id)).toEqual([
+      'c',
+      'a',
+      'b',
+      'new',
+    ]);
+    expect(inOrder(students, [])).toEqual(students);
+  });
+
+  it('moves down to just after the target and up to just before it', () => {
+    expect(moveId(['a', 'b', 'c', 'd'], 'a', 'c')).toEqual(['b', 'c', 'a', 'd']);
+    expect(moveId(['a', 'b', 'c', 'd'], 'd', 'b')).toEqual(['a', 'd', 'b', 'c']);
+    expect(moveId(['a', 'b'], 'x', 'b')).toEqual(['a', 'b']);
   });
 });
 

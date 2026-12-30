@@ -7,12 +7,14 @@ import {
   curriculumUnits,
   monthlyRemarks,
   scoreHiddenStudents,
+  scoreSheetOrders,
   students,
 } from '../db/schema';
 import type { TenantDb } from '../db/index';
 import type {
   ClassScoresInput,
   ScoreHiddenInput,
+  ScoreOrderInput,
   ScoreRecordInput,
   BehaviorRecordInput,
   MonthlyRemarkInput,
@@ -271,6 +273,37 @@ export async function setScoreHidden(db: TenantDb, input: ScoreHiddenInput): Pro
     entityType: 'class',
     entityId: classId,
     after: { scoreSheet: { studentId, hidden } },
+  });
+}
+
+/** Every class whose score sheet has been put in an order of its own. */
+export async function listScoreOrders(
+  db: TenantDb,
+): Promise<{ classId: string; studentIds: string[] }[]> {
+  return db.raw
+    .select({ classId: scoreSheetOrders.classId, studentIds: scoreSheetOrders.studentIds })
+    .from(scoreSheetOrders)
+    .where(db.own(scoreSheetOrders));
+}
+
+/** Replace a class's order. Ids are not checked: one that is not in the class is never shown. */
+export async function setScoreOrder(db: TenantDb, input: ScoreOrderInput): Promise<void> {
+  const { classId } = input;
+  const studentIds = [...new Set(input.studentIds)];
+  const cls = await db.raw
+    .select({ id: classes.id })
+    .from(classes)
+    .where(db.own(classes, eq(classes.id, classId)));
+  if (!cls[0]) throw Response.json({ error: 'not_found' }, { status: 404 });
+  await db
+    .insert(scoreSheetOrders)
+    .values({ classId, studentIds })
+    .onConflictDoUpdate({ target: scoreSheetOrders.classId, set: { studentIds } });
+  record({
+    action: 'update',
+    entityType: 'class',
+    entityId: classId,
+    after: { scoreSheet: { order: studentIds } },
   });
 }
 

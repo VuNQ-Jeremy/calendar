@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0421 — 2026-12-30
+Score sheet: reorder students by dragging the dots or pressing the up and down arrows. Each class keeps its own order.
+
 ## v0.0420 — 2026-12-30
 Prepare storage for each class's own student order on the score sheet.
 

@@ -415,3 +415,21 @@ export function classTestAverages(
       return { ...test, average: Math.round((sum / byStudent.size) * 10) / 10 };
     });
 }
+
+/** Students in the order a class was put in. Anyone the order doesn't know goes last, as listed. */
+export function inOrder<T extends { id: string }>(students: T[], ids: readonly string[]): T[] {
+  const at = new Map(ids.map((id, i) => [id, i]));
+  const place = (s: T) => at.get(s.id) ?? ids.length;
+  return students.toSorted((a, b) => place(a) - place(b));
+}
+
+/** Move one id to where another is: moving down lands just after it, moving up just before it. */
+export function moveId(ids: readonly string[], id: string, overId: string): string[] {
+  const next = [...ids];
+  const from = next.indexOf(id);
+  const to = next.indexOf(overId);
+  if (from < 0 || to < 0) return next;
+  next.splice(from, 1);
+  next.splice(to, 0, id);
+  return next;
+}

@@ -21,6 +21,7 @@ import {
   type ScoreUnit,
 } from './lib/assess.js';
 import { ClassScoring, useScoreSheet } from './assessments/class-scoring.jsx';
+import { useStudentOrder } from './assessments/student-order.js';
 import { monthLabel } from '../shared/logic/month.js';
 import { PlantSvg, stageKey } from './garden/plant-art.jsx';
 import { MAX_STAGE } from '../shared/logic/garden.js';
@@ -51,6 +52,7 @@ interface AssessLoaderData {
   books: ScoreBook[];
   units: ScoreUnit[];
   hidden: { classId: string; studentId: string }[];
+  orders: { classId: string; studentIds: string[] }[];
   criteria: RemarkCriterionRow[];
 }
 
@@ -534,6 +536,7 @@ function AssessmentsScreen() {
     books,
     units,
     hidden,
+    orders,
   } = useLoaderData() as AssessLoaderData;
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const { t, lang } = useLang();
@@ -552,6 +555,7 @@ function AssessmentsScreen() {
   const currentMonth = today.slice(0, 7);
   const reportMonth = monthFilter ?? currentMonth;
   const sheet = useScoreSheet(scores, today);
+  const order = useStudentOrder(orders);
   // The class sheet needs a real class, so with the filter on "All classes" it opens the first.
   const sheetClassId = classFilter === 'all' ? (classes[0]?.id ?? '') : classFilter;
   const showSheet = tab === 'scores' && scoreView === 'class' && sheetClassId !== '';
@@ -890,6 +894,7 @@ function AssessmentsScreen() {
           books={books}
           units={units}
           hidden={hidden}
+          order={order}
           today={today}
           classId={sheetClassId}
           onClass={setClassFilter}

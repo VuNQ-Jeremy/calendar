@@ -154,6 +154,25 @@ test.describe('CRUD: assessments', () => {
     await expect(boxes.nth(0)).toHaveValue('');
     await card('E2E Beta').click();
 
+    // Reorder: with the arrows, then by dragging the last row to the top. Kept after a reload.
+    const names = page.locator('.assess-class__name');
+    const before = await names.allTextContents();
+    post = k.posted('/assessments');
+    await page.getByRole('button', { name: `Move ${before[0]} down` }).click();
+    await post;
+    await expect(names).toHaveText([before[1]!, before[0]!, before[2]!]);
+    const grip = (await page.locator('.assess-class__grip').nth(2).boundingBox())!;
+    const top = (await names.nth(0).boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2, top.y - 4, { steps: 8 });
+    post = k.posted('/assessments');
+    await page.mouse.up();
+    await post;
+    await expect(names).toHaveText([before[2]!, before[1]!, before[0]!]);
+    await openSheet();
+    await expect(names).toHaveText([before[2]!, before[1]!, before[0]!]);
+
     // A unit with scores cannot be deleted.
     await page.goto('/vocabulary');
     await page.getByText(book, { exact: false }).click();

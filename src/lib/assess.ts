@@ -21,6 +21,8 @@ export {
   bucketBehaviorByWeek,
   bucketBehaviorByWeekInMonth,
   classTestAverages,
+  inOrder,
+  moveId,
   monthWeekStarts,
   parsePastedColumn,
   parseQuestionCount,

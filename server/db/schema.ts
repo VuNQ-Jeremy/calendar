@@ -604,6 +604,19 @@ export const scoreHiddenStudents = sqliteTable(
   ],
 );
 
+/** The order of a class's students on its score sheet; see migrations/0065. */
+export const scoreSheetOrders = sqliteTable(
+  'score_sheet_orders',
+  {
+    classId: text('class_id')
+      .primaryKey()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    tenantId: text('tenant_id').notNull(),
+    studentIds: text('student_ids', { mode: 'json' }).$type<string[]>().notNull(),
+  },
+  (t) => [index('idx_score_sheet_orders_tenant').on(t.tenantId)],
+);
+
 export const behaviorRecords = sqliteTable(
   'behavior_records',
   {

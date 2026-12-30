@@ -20,6 +20,8 @@ import { ProgressLineChart } from '../components/charts.jsx';
 import {
   SCORE_BANDS,
   classTestAverages,
+  inOrder,
+  moveId,
   parsePastedColumn,
   parseQuestionCount,
   scoreBandId,
@@ -30,6 +32,7 @@ import {
   type ScoreBook,
   type ScoreUnit,
 } from '../lib/assess.js';
+import { useRowDrag, type useStudentOrder } from './student-order.js';
 import { parseScore } from '../../shared/logic/unit-scores.js';
 import type { ClassScoresInput } from '../../shared/schemas.js';
 import type { ScoreRow } from '../../server/services/assessments.js';
@@ -267,6 +270,7 @@ export function ClassScoring({
   books,
   units,
   hidden,
+  order,
   today,
   classId,
   onClass,
@@ -281,6 +285,7 @@ export function ClassScoring({
   units: ScoreUnit[];
   /** Who is left off which class's sheet. */
   hidden: { classId: string; studentId: string }[];
+  order: ReturnType<typeof useStudentOrder>;
   today: string;
   classId: string;
   onClass: (id: string) => void;
@@ -344,14 +349,60 @@ export function ClassScoring({
       },
     );
   };
-  const inClass = students.filter((s) => s.classIds.includes(classId));
+  const orderKey = order.of(classId).join('|');
+  const inClass = React.useMemo(
+    () =>
+      inOrder(
+        students.filter((s) => s.classIds.includes(classId)),
+        order.of(classId),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `orderKey` is the order by value
+    [students, classId, orderKey],
+  );
   const away = inClass.filter((s) => hiddenIds.has(s.id));
   const hiddenKey = [...hiddenIds].sort().join('|');
   const roster = React.useMemo(
-    () => students.filter((s) => s.classIds.includes(classId) && !hiddenIds.has(s.id)),
+    () => inClass.filter((s) => !hiddenIds.has(s.id)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `hiddenKey` is `hiddenIds` by value
-    [students, classId, hiddenKey],
+    [inClass, hiddenKey],
   );
+
+  // The hidden students keep a place in the order too, so one who comes back returns to it.
+  const move = (id: string, overId: string) => {
+    setLeftOver(0);
+    order.save(
+      classId,
+      moveId(
+        inClass.map((s) => s.id),
+        id,
+        overId,
+      ),
+    );
+  };
+  const drag = useRowDrag(
+    tableRef,
+    roster.map((s) => s.id),
+    move,
+  );
+  // A row moved with its buttons keeps the focus, so pressing again moves the same student on. At
+  // either end that button is off, and the other one takes it.
+  const moveFocus = React.useRef<{ id: string; dir: 'up' | 'down' } | null>(null);
+  const step = (i: number, dir: 'up' | 'down') => {
+    const over = roster[dir === 'up' ? i - 1 : i + 1];
+    if (!over) return;
+    moveFocus.current = { id: roster[i]!.id, dir };
+    move(roster[i]!.id, over.id);
+  };
+  React.useLayoutEffect(() => {
+    const want = moveFocus.current;
+    if (!want) return;
+    moveFocus.current = null;
+    const row = tableRef.current?.tBodies[0]?.rows[roster.findIndex((s) => s.id === want.id)];
+    const button =
+      row?.querySelector<HTMLElement>(`[data-move="${want.dir}"]:not(:disabled)`) ??
+      row?.querySelector<HTMLElement>('[data-move]:not(:disabled)');
+    button?.focus();
+  }, [roster]);
   const saved = React.useMemo(
     () => scoresForUnit(scores, classId, unitId),
     [scores, classId, unitId],
@@ -457,6 +508,7 @@ export function ClassScoring({
   let message = '';
   let tone = '';
   if (sheet.saveState === 'failed') [message, tone] = [t('assess_sheet_failed'), 'is-bad'];
+  else if (order.failed) [message, tone] = [t('assess_order_failed'), 'is-bad'];
   else if (leftOver) message = t('assess_paste_extra', { n: leftOver });
 
   const trend = [
@@ -599,13 +651,40 @@ export function ClassScoring({
                       return (
                         <tr
                           key={student.id}
+                          className={drag.rowClass(i)}
                           onFocus={() => sheet.setEditing({ key, studentId: student.id })}
                           onBlur={() => sheet.setEditing(null)}
                         >
                           <th scope="row">
                             <span className="assess-class__student">
+                              <span
+                                className="assess-class__grip"
+                                title={t('cfg_drag_reorder')}
+                                aria-hidden
+                                {...drag.gripProps(student.id)}
+                              >
+                                <MIcon name="grip" size={16} />
+                              </span>
                               <Avatar name={student.name} color={student.color} size="sm" />
-                              {student.name}
+                              <span className="assess-class__name">{student.name}</span>
+                              <IconButton
+                                data-move="up"
+                                label={t('assess_move_up', { name: student.name })}
+                                size="sm"
+                                disabled={i === 0}
+                                onClick={() => step(i, 'up')}
+                              >
+                                <MIcon name="chevronDown" size={15} />
+                              </IconButton>
+                              <IconButton
+                                data-move="down"
+                                label={t('assess_move_down', { name: student.name })}
+                                size="sm"
+                                disabled={i === rows.length - 1}
+                                onClick={() => step(i, 'down')}
+                              >
+                                <MIcon name="chevronDown" size={15} />
+                              </IconButton>
                               <IconButton
                                 label={t('assess_hide', { name: student.name })}
                                 size="sm"

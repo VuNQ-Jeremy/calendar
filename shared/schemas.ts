@@ -271,6 +271,13 @@ export const ScoreHiddenInput = z.object({
 });
 export type ScoreHiddenInput = z.infer<typeof ScoreHiddenInput>;
 
+/** The order of a class's students on its score sheet, first to last, hidden ones included. */
+export const ScoreOrderInput = z.object({
+  classId: z.string().min(1),
+  studentIds: z.array(z.string().min(1).max(100)).min(1).max(500),
+});
+export type ScoreOrderInput = z.infer<typeof ScoreOrderInput>;
+
 /** One unit scored for a whole class in a single save. A null score deletes that student's record. */
 export const ClassScoresInput = z.object({
   classId: z.string().min(1),

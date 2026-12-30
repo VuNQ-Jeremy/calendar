@@ -1679,12 +1679,52 @@ body {
   font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
+.assess-class__name {
+  flex: 1;
+}
+/* `touch-action`: a finger on the grip drags the row, not the page */
+.assess-class__grip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 44px;
+  margin-inline: -8px -4px;
+  color: var(--text-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.assess-class__grip svg {
+  pointer-events: none;
+}
+.assess-class__grip:active {
+  cursor: grabbing;
+}
+.assess-class__student .mochi-icon-btn + .mochi-icon-btn {
+  margin-left: calc(-1 * var(--space-2));
+}
+.assess-class__student [data-move='up'] svg {
+  transform: rotate(180deg);
+}
+.assess-class__student .mochi-icon-btn:disabled {
+  visibility: hidden;
+}
+.assess-class__table tr.is-dragging > * {
+  background: var(--orange-50);
+  opacity: 0.6;
+}
+.assess-class__table tr.is-drop-above > * {
+  box-shadow: inset 0 3px 0 var(--brand);
+}
+.assess-class__table tr.is-drop-below > * {
+  box-shadow: inset 0 -3px 0 var(--brand);
+}
 /* Focusing the row re-renders it, and a re-render swaps the icon's paths. Pressed on a path, the click
    would lose its target and never fire, so the button itself has to be what is pressed. */
 .assess-class__student .mochi-icon-btn svg {
   pointer-events: none;
 }
-/* the hide button keeps out of the way until its row is used; touch screens always show it */
+/* the row's buttons keep out of the way until it is used; touch screens always show them */
 @media (hover: hover) {
   .assess-class__table tr:not(:hover, :focus-within) .assess-class__student .mochi-icon-btn {
     opacity: 0.35;
