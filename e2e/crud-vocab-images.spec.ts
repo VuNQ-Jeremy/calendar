@@ -71,6 +71,9 @@ test.describe('CRUD: vocabulary word pictures', () => {
     const refreshReq = (await refreshed).request().postData() ?? '';
     // The search is the WORD, not the word plus the definition on screen.
     expect(refreshReq).toContain('"query":"kitchen"');
+    // The response is not the render: the old tiles stay clickable until the new batch lands, and
+    // the button is disabled for exactly that long.
+    await expect(strip.getByRole('button', { name: 'Show different pictures' })).toBeEnabled();
     await expect(strip.locator(TILE).first()).toBeVisible({ timeout: 45_000 });
 
     // Picking commits the picture to R2 straight away, so the response is the thing to await.
@@ -204,6 +207,7 @@ test.describe('CRUD: vocabulary word pictures', () => {
     );
     await strip.getByRole('button', { name: 'Show different pictures' }).click();
     await searched;
+    await expect(strip.getByRole('button', { name: 'Show different pictures' })).toBeEnabled();
     const fresh = strip.locator(UNPICKED).first();
     await expect(fresh).toBeVisible({ timeout: 45_000 });
     return fresh;

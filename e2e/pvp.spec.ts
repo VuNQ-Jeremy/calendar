@@ -317,6 +317,7 @@ test.describe('CRUD: PvP vocab battles', () => {
     const p2WordAfter = await wordShownIn(p2);
     expect(p2WordAfter).not.toBe(p2Word);
 
+    const recorded = k.posted('/game-rooms');
     // ---- Player 2 never taps again; player 1 waits out its own cooldown (toBeEnabled polls
     // for that) and answers every one of the 10 questions correctly, winning alone. ----
     for (let i = 0; i < 10; i++) {
@@ -338,7 +339,8 @@ test.describe('CRUD: PvP vocab battles', () => {
     // ---- Recorded on the ladder (staff-gated faceoff-result posted to /game-rooms). Scoped to
     // the ladder card itself (see `PvpBattleCard` in src/flashcards/index.tsx, `pvp_ladder_title`)
     // — "Leo Park" is not unique to it on /vocabulary, so an unscoped `getByText` risks a
-    // strict-mode violation. ----
+    // strict-mode violation. Wait for the save first: a page load right after the win cancels it. ----
+    await recorded;
     await page.goto('/vocabulary');
     await expect(
       page.locator('.mochi-card', { hasText: 'PvP ladder' }).getByText('Leo Park'),

@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0423 — 2026-12-30
+Fixed five end-to-end tests that failed on their own timing or outdated checks: Config settings count, changelog restore, class scoring, word pictures, and face-off race mode.
+
 ## v0.0422 — 2026-12-30
 Team climb: switching book no longer reloads the page; units load after the book titles, one book at a time, and team names and settings stay
 

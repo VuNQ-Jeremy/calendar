@@ -87,11 +87,12 @@ test.describe('CRUD: config', () => {
   test('every setting is a row that opens into its modal', async ({ page }) => {
     const row = (title: string) => page.locator(`.cfg-row:has(.lrow__title:text-is("${title}"))`);
 
-    // Eighteen settings, grouped. The summary is the point — it is what replaces scrolling.
+    // Nineteen settings, grouped. The summary is the point — it is what replaces scrolling.
     // This count is deliberately exact: adding a setting without a row would otherwise pass
     // silently. Bump it when you add one (13 -> 16 came with check-in and túi mù, 17 with
-    // the pronunciation forgiveness curve, 18 with the vocabulary deck-card style).
-    await expect(page.locator('.cfg-row')).toHaveCount(18);
+    // the pronunciation forgiveness curve, 18 with the vocabulary deck-card style,
+    // 19 with the managed behavior types).
+    await expect(page.locator('.cfg-row')).toHaveCount(19);
     await expect(row('Assessment types').locator('.cfg-row__value')).toHaveText(/of \d+ active/);
     await expect(row('Ranking weights').locator('.cfg-row__value')).toHaveText(/^\d+ \/ \d+$/);
 

@@ -147,7 +147,8 @@ test.describe('CRUD: feedback and profile', () => {
     // Restore through the hidden toggle, so the next run starts from a full changelog. The
     // staging reset also clears the row (scripts/test-accounts.sql) if this spec dies here.
     await dlg.getByRole('button', { name: /^Show hidden \(\d+\)$/ }).click();
-    const hiddenRow = rows.filter({ has: chip(version) });
+    // `has` is matched relative to the row, so it cannot be `chip()`, which starts at the dialog.
+    const hiddenRow = rows.filter({ has: page.getByText(version, { exact: true }) });
     post = k.posted('/feedback');
     await hiddenRow.getByRole('button', { name: 'Show this entry again' }).click();
     await post;
