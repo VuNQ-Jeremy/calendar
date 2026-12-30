@@ -1140,6 +1140,7 @@ export async function finalizeDay(
       recordCreate('assessment', behaviorRecordId, {
         kind: 'behavior',
         type: 'missing_practice',
+        points: missPoints,
         studentId,
         date,
       });

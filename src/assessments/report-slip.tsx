@@ -6,10 +6,9 @@ import { monthLabel } from '../../shared/logic/month.js';
 import {
   ATTENDANCE_META,
   ATTENDANCE_STATUSES,
-  BEHAVIOR_META,
+  behaviorView,
   scoreColorId,
 } from '../../shared/logic/assess.js';
-import type { BehaviorTypeId } from '../../shared/logic/assess.js';
 import { fileSlug, SlipShare } from './slip-share.jsx';
 import { UnitReport } from './unit-report.jsx';
 import type { UnitSection } from '../../shared/logic/unit-report.js';
@@ -41,6 +40,7 @@ type ReportLoaderData = {
     average: number | null;
     testCount: number;
     incidents: Record<string, number>;
+    incidentLabels?: Record<string, string>;
     praiseCount: number;
   };
   teacher: string | null;
@@ -309,7 +309,7 @@ function ClassicSlip({ data }: { data: ReportLoaderData }) {
               </span>
               {Object.entries(stats.incidents).map(([ty, n]) => (
                 <span key={ty} className="rslip__stat">
-                  {t(BEHAVIOR_META[ty as BehaviorTypeId].tk)}: <b>{n}</b>
+                  {stats.incidentLabels?.[ty] ?? behaviorView([], ty, t).label}: <b>{n}</b>
                 </span>
               ))}
               {stats.praiseCount > 0 && (

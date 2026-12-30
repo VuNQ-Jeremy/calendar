@@ -858,6 +858,8 @@ export const ParentReportResponse = z
       testCount: z.number().int(),
       /** Negative behaviour type -> count, positive counts only. Excludes late/absent. */
       incidents: z.record(z.string(), z.number().int()),
+      /** Behaviour type -> the school's own name. Absent keys use the built-in translation. */
+      incidentLabels: z.record(z.string(), z.string()).optional(),
       praiseCount: z.number().int(),
     }),
     scoreLines: z.array(

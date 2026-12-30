@@ -7,6 +7,7 @@ import * as peopleSvc from '../server/services/people';
 import * as svc from '../server/services/behavior-types';
 import * as assessSvc from '../server/services/assessments';
 import { seedTenantDefaults } from '../server/services/tenant-defaults';
+import { buildReportCard } from '../server/services/report-card';
 
 const db = () => new TenantDb(createRawDb(env), PRIMARY_TENANT_ID);
 const uniq = (s) => `${s} ${crypto.randomUUID().slice(0, 8)}`;
@@ -156,6 +157,15 @@ describe('behavior types', () => {
     );
     const kept = await assessSvc.updateBehavior(d, rec.id, { type: ty.key, notes: 'ok' });
     expect(kept.notes).toBe('ok');
+
+    // Changing an existing record's type is checked like a new one.
+    await expect(assessSvc.updateBehavior(d, rec.id, { type: 'nope' })).rejects.toThrow(
+      'unknown_type',
+    );
+    const other = await assessSvc.createBehavior(d, { ...input, type: 'other' });
+    await expect(assessSvc.updateBehavior(d, other.id, { type: ty.key })).rejects.toThrow(
+      'inactive_type',
+    );
   });
 
   it('reads a record without points as the built-in default', async () => {
@@ -166,5 +176,24 @@ describe('behavior types', () => {
       .insert(behaviorRecords)
       .values({ id, studentId: s.id, date: '2026-05-02', type: 'praise' });
     expect((await assessSvc.listBehavior(d)).find((r) => r.id === id).points).toBe(0.5);
+  });
+
+  it('puts custom violations on the monthly report, with their names', async () => {
+    const d = db();
+    const s = await peopleSvc.createStudent(d, { name: uniq('R'), color: 'blue', classIds: [] });
+    const bad = await svc.create(d, { name: uniq('Bad'), points: -2, color: 'rose', active: true });
+    const good = await svc.create(d, {
+      name: uniq('Good'),
+      points: 1,
+      color: 'green',
+      active: true,
+    });
+    for (const type of [bad.key, good.key, 'praise', 'late', 'other']) {
+      await assessSvc.createBehavior(d, { studentId: s.id, date: '2026-05-02', type });
+    }
+    const { stats } = await buildReportCard(d, s.id, '2026-05');
+    expect(stats.incidents).toEqual({ [bad.key]: 1, other: 1 }); // late stays off the slip
+    expect(stats.incidentLabels).toEqual({ [bad.key]: bad.name });
+    expect(stats.praiseCount).toBe(2);
   });
 });

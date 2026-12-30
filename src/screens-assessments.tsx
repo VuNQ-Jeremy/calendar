@@ -9,14 +9,13 @@ import { ProgressLineChart, StackedBarChart } from './components/charts.jsx';
 import {
   ATTENDANCE_META,
   ATTENDANCE_STATUSES,
-  BEHAVIOR_META,
-  BEHAVIOR_TYPES,
-  NEGATIVE_TYPES,
+  behaviorPoints,
+  behaviorView,
+  incidentTypeKeys,
   bucketBehaviorByWeek,
   bucketBehaviorByWeekInMonth,
   scoreColorId,
   scoreStats,
-  type BehaviorTypeId,
 } from './lib/assess.js';
 import { ClassScoring, useScoreSheet } from './assessments/class-scoring.jsx';
 import { monthLabel } from '../shared/logic/month.js';
@@ -29,6 +28,7 @@ import type { StudentRow } from '../server/services/people.js';
 import type { ClassLite } from '../server/services/classes.js';
 import type { AssessmentTypeRow } from '../server/services/assessment-types.js';
 import type { RemarkCriterionRow } from '../server/services/remark-criteria.js';
+import type { BehaviorTypeRow } from '../server/services/behavior-types.js';
 import type { ClassAttendanceSummary } from '../server/services/attendance.js';
 import type { StudentMonthAssignment } from '../server/services/garden.js';
 import type { TuiMuMonthTally } from '../shared/logic/checkin.js';
@@ -44,6 +44,7 @@ interface AssessLoaderData {
   students: StudentRow[];
   classes: ClassLite[];
   types: AssessmentTypeRow[];
+  behaviorTypes: BehaviorTypeRow[];
   criteria: RemarkCriterionRow[];
 }
 
@@ -67,7 +68,7 @@ type BehaviorDraft = {
   id?: string;
   studentId: string;
   date: string;
-  type: BehaviorTypeId;
+  type: string;
   classId: string;
   notes: string;
 };
@@ -448,8 +449,8 @@ function ReportExtrasCards({ studentId, month }: { studentId: string; month: str
   );
 }
 
-function TypeBadge({ type, label }: { type: BehaviorTypeId; label: string }) {
-  const c = colorOf(BEHAVIOR_META[type].color);
+function TypeBadge({ color, label }: { color: string; label: string }) {
+  const c = colorOf(color);
   return (
     <span className="mchip" style={{ background: c.soft, color: c.ink, fontWeight: 700 }}>
       {label}
@@ -515,9 +516,9 @@ function ReportRoster({
 }
 
 function AssessmentsScreen() {
-  const { scores, behavior, remarks, students, classes, types, criteria } =
+  const { scores, behavior, remarks, students, classes, types, criteria, behaviorTypes } =
     useLoaderData() as AssessLoaderData;
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const { t, lang } = useLang();
   const [confirm, confirmNode] = useConfirm();
   const [classFilter, setClassFilter] = React.useState('all');
@@ -578,9 +579,12 @@ function AssessmentsScreen() {
   const inWindow = (r: BehaviorRow) => !windowStart || r.date >= windowStart;
   const typeCounts: Record<string, number> = {};
   for (const b of buckets) {
-    for (const ty of NEGATIVE_TYPES) typeCounts[ty] = (typeCounts[ty] || 0) + (b.counts[ty] || 0);
+    for (const [ty, n] of Object.entries(b.counts)) typeCounts[ty] = (typeCounts[ty] || 0) + n;
   }
-  const praiseCount = studentBehavior.filter((r) => r.type === 'praise' && inWindow(r)).length;
+  const incidentKeys = incidentTypeKeys(behaviorTypes, typeCounts);
+  const praiseCount = studentBehavior.filter((r) => behaviorPoints(r) > 0 && inWindow(r)).length;
+  const viewOf = (key: string) => behaviorView(behaviorTypes, key, t);
+  const activeTypes = behaviorTypes.filter((ty) => ty.active);
 
   const classById = (id: string | null) => classes.find((c) => c.id === id);
   const typeById = (id: string | null) => types.find((tp) => tp.id === id);
@@ -609,7 +613,7 @@ function AssessmentsScreen() {
     setBehaviorModal({
       studentId: activeStudentId,
       date: today,
-      type: 'late',
+      type: activeTypes[0]?.key ?? '',
       classId: defaultClassId(),
       notes: '',
     });
@@ -669,12 +673,11 @@ function AssessmentsScreen() {
   );
   const reportStats = scoreStats(reportScores);
   const reportIncidents: Record<string, number> = {};
-  for (const ty of NEGATIVE_TYPES) {
-    const n = reportBehavior.filter((r) => r.type === ty).length;
-    if (n > 0) reportIncidents[ty] = n;
+  for (const r of reportBehavior) {
+    if (behaviorPoints(r) < 0) reportIncidents[r.type] = (reportIncidents[r.type] || 0) + 1;
   }
   const reportIncidentTotal = Object.values(reportIncidents).reduce((a, b) => a + b, 0);
-  const reportPraise = reportBehavior.filter((r) => r.type === 'praise').length;
+  const reportPraise = reportBehavior.filter((r) => behaviorPoints(r) > 0).length;
   // One report per (student, month): this map is both the roster's coverage source and the
   // form's "existing" lookup, so the two can never disagree.
   const reportRemarks = React.useMemo(
@@ -932,22 +935,22 @@ function AssessmentsScreen() {
         </div>
       ) : tab === 'behavior' ? (
         <>
+          {(fetcher.data?.error === 'inactive_type' || fetcher.data?.error === 'unknown_type') && (
+            <div role="alert" style={{ color: 'var(--danger)', fontWeight: 700 }}>
+              {t('bh_save_refused')}
+            </div>
+          )}
           <div className="m-grid cols-4">
-            <Stat
-              num={typeCounts.late || 0}
-              label={t(BEHAVIOR_META.late.tk)}
-              color={BEHAVIOR_META.late.color}
-            />
-            <Stat
-              num={typeCounts.absent || 0}
-              label={t(BEHAVIOR_META.absent.tk)}
-              color={BEHAVIOR_META.absent.color}
-            />
-            <Stat
-              num={typeCounts.missing_homework || 0}
-              label={t(BEHAVIOR_META.missing_homework.tk)}
-              color={BEHAVIOR_META.missing_homework.color}
-            />
+            {['late', 'absent', 'missing_homework']
+              .filter((key) => behaviorTypes.some((ty) => ty.key === key))
+              .map((key) => (
+                <Stat
+                  key={key}
+                  num={typeCounts[key] || 0}
+                  label={viewOf(key).label}
+                  color={viewOf(key).color}
+                />
+              ))}
             <Stat num={praiseCount} label={t('assess_praise_count')} color="green" />
           </div>
           <Card style={{ padding: 18 }}>
@@ -959,27 +962,27 @@ function AssessmentsScreen() {
               buckets={buckets.map((b) => ({
                 key: b.key,
                 label: fmtWeek(b.key),
-                segments: NEGATIVE_TYPES.map((ty) => ({
+                segments: incidentKeys.map((ty) => ({
                   type: ty,
                   count: b.counts[ty] || 0,
-                  color: colorOf(BEHAVIOR_META[ty].color).base,
-                  title: t(BEHAVIOR_META[ty].tk),
+                  color: colorOf(viewOf(ty).color).base,
+                  title: viewOf(ty).label,
                 })),
               }))}
             />
             <div className="m-row" style={{ gap: 14, marginTop: 12, flexWrap: 'wrap' }}>
-              {NEGATIVE_TYPES.map((ty) => (
+              {incidentKeys.map((ty) => (
                 <span key={ty} className="m-row" style={{ gap: 6, fontSize: 'var(--text-xs)' }}>
                   <span
                     style={{
                       width: 10,
                       height: 10,
                       borderRadius: 3,
-                      background: colorOf(BEHAVIOR_META[ty].color).base,
+                      background: colorOf(viewOf(ty).color).base,
                       display: 'inline-block',
                     }}
                   />
-                  {t(BEHAVIOR_META[ty].tk)}
+                  {viewOf(ty).label}
                 </span>
               ))}
             </div>
@@ -990,10 +993,7 @@ function AssessmentsScreen() {
                 <div key={r.id} className="lrow">
                   <div style={{ flex: 1 }}>
                     <div className="m-row" style={{ gap: 8 }}>
-                      <TypeBadge
-                        type={r.type as BehaviorTypeId}
-                        label={t(BEHAVIOR_META[r.type as BehaviorTypeId]?.tk ?? 'bh_other')}
-                      />
+                      <TypeBadge {...viewOf(r.type)} />
                       {r.classId && (
                         <span
                           className="mchip"
@@ -1027,7 +1027,7 @@ function AssessmentsScreen() {
                           id: r.id,
                           studentId: r.studentId,
                           date: r.date,
-                          type: r.type as BehaviorTypeId,
+                          type: r.type,
                           classId: r.classId ?? '',
                           notes: r.notes ?? '',
                         })
@@ -1097,11 +1097,11 @@ function AssessmentsScreen() {
               </div>
               {reportIncidentTotal > 0 && (
                 <div className="m-row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
-                  {Object.entries(reportIncidents).map(([ty, n]) => (
+                  {incidentTypeKeys(behaviorTypes, reportIncidents).map((ty) => (
                     <TypeBadge
                       key={ty}
-                      type={ty as BehaviorTypeId}
-                      label={`${t(BEHAVIOR_META[ty as BehaviorTypeId].tk)} · ${n}`}
+                      color={viewOf(ty).color}
+                      label={`${viewOf(ty).label} · ${reportIncidents[ty]}`}
                     />
                   ))}
                 </div>
@@ -1204,7 +1204,11 @@ function AssessmentsScreen() {
               <Button variant="secondary" onClick={() => setBehaviorModal(null)}>
                 {t('cancel')}
               </Button>
-              <Button variant="primary" onClick={() => saveBehavior(behaviorModal)}>
+              <Button
+                variant="primary"
+                disabled={!behaviorModal.type}
+                onClick={() => saveBehavior(behaviorModal)}
+              >
                 {t('save')}
               </Button>
             </>
@@ -1219,10 +1223,12 @@ function AssessmentsScreen() {
             <MSelect
               label={t('assess_type')}
               value={behaviorModal.type}
-              onChange={(v) =>
-                setBehaviorModal((m) => (m ? { ...m, type: v as BehaviorTypeId } : m))
-              }
-              options={BEHAVIOR_TYPES.map((ty) => ({ value: ty, label: t(BEHAVIOR_META[ty].tk) }))}
+              hint={behaviorModal.type ? undefined : t('bh_none_active')}
+              onChange={(v) => setBehaviorModal((m) => (m ? { ...m, type: v } : m))}
+              // The record's own type stays offered even after an admin turned it off.
+              options={behaviorTypes
+                .filter((ty) => ty.active || ty.key === behaviorModal.type)
+                .map((ty) => ({ value: ty.key, label: viewOf(ty.key).label }))}
             />
           </div>
           <MSelect

@@ -346,6 +346,7 @@ export interface ParentReportResponse {
     average: number | null;
     testCount: number;
     incidents: Record<string, number>;
+    incidentLabels?: Record<string, string>;
     praiseCount: number;
   };
 }

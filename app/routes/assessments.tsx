@@ -14,6 +14,7 @@ import * as peopleSvc from '../../server/services/people';
 import * as classesSvc from '../../server/services/classes';
 import * as typesSvc from '../../server/services/assessment-types';
 import * as criteriaSvc from '../../server/services/remark-criteria';
+import * as behaviorTypesSvc from '../../server/services/behavior-types';
 import {
   ClassScoresInput,
   ScoreRecordInput,
@@ -28,16 +29,18 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const env = context.get(cloudflareCtx).env;
   const session = await requireStaff(request, env);
   const db = tenantDbFor(env, session);
-  const [scores, behavior, remarks, students, classes, types, criteria] = await Promise.all([
-    assessSvc.listScores(db),
-    assessSvc.listBehavior(db),
-    assessSvc.listRemarks(db),
-    peopleSvc.listStudents(db),
-    classesSvc.listLite(db),
-    typesSvc.list(db),
-    criteriaSvc.list(db),
-  ]);
-  return { scores, behavior, remarks, students, classes, types, criteria };
+  const [scores, behavior, remarks, students, classes, types, criteria, behaviorTypes] =
+    await Promise.all([
+      assessSvc.listScores(db),
+      assessSvc.listBehavior(db),
+      assessSvc.listRemarks(db),
+      peopleSvc.listStudents(db),
+      classesSvc.listLite(db),
+      typesSvc.list(db),
+      criteriaSvc.list(db),
+      behaviorTypesSvc.list(db),
+    ]);
+  return { scores, behavior, remarks, students, classes, types, criteria, behaviorTypes };
 }
 
 export async function clientLoader({ serverLoader }: ClientLoaderFunctionArgs) {

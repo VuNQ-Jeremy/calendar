@@ -180,6 +180,17 @@ describe('bucketBehaviorByWeekInMonth()', () => {
     expect(buckets[0].total).toBe(1);
   });
 
+  it('counts by the sign of the points, not by the type', () => {
+    const records = [
+      beh('2026-08-10', 'custom', -0.5),
+      beh('2026-08-10', 'late', 0), // re-pointed to a plain note
+      beh('2026-08-10', 'helpful', 2),
+    ];
+    const buckets = bucketBehaviorByWeekInMonth(records, '2026-08');
+    expect(buckets.find((b) => b.key === '2026-08-10')?.counts).toEqual({ custom: 1 });
+    expect(buckets.reduce((a, b) => a + b.total, 0)).toBe(1);
+  });
+
   it('excludes praise, like the trailing-weeks bucketing does', () => {
     const buckets = bucketBehaviorByWeekInMonth([beh('2026-08-10', 'praise')], '2026-08');
     expect(buckets.reduce((a, b) => a + b.total, 0)).toBe(0);

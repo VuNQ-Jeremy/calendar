@@ -1,5 +1,6 @@
 import type { TenantDb } from '../db/index';
 import * as assessSvc from './assessments';
+import * as behaviorTypesSvc from './behavior-types';
 import * as criteriaSvc from './remark-criteria';
 import * as peopleSvc from './people';
 import * as classesSvc from './classes';
@@ -9,7 +10,12 @@ import * as subjectsSvc from './subjects';
 import * as checkinSvc from './checkin';
 import * as unitScoresSvc from './unit-scores';
 import * as practiceSvc from './practice';
-import { NEGATIVE_TYPES, scoreStats, scoreStatsByClass } from '../../shared/logic/assess';
+import {
+  behaviorPoints,
+  incidentTypeKeys,
+  scoreStats,
+  scoreStatsByClass,
+} from '../../shared/logic/assess';
 import { ictDateOf } from '../../shared/logic/tests';
 
 /**
@@ -43,6 +49,7 @@ export async function buildReportCard(db: TenantDb, studentId: string, month: st
     tuiMu,
     practice,
     unitSections,
+    behaviorTypes,
   ] = await Promise.all([
     peopleSvc.listStudents(db),
     classesSvc.listLite(db),
@@ -66,6 +73,7 @@ export async function buildReportCard(db: TenantDb, studentId: string, month: st
     practiceSvc.studentPracticeForReport(db, studentId, month).catch(() => null),
     // Not degraded: these numbers ARE the report, and [] would silently print the old layout.
     unitScoresSvc.reportSections(db, studentId, month),
+    behaviorTypesSvc.list(db),
   ]);
 
   const student = students.find((s) => s.id === studentId);
@@ -79,11 +87,18 @@ export async function buildReportCard(db: TenantDb, studentId: string, month: st
   // The real roll now prints on the slip, so the hand-logged behavior 'late'/'absent' incidents
   // stay off it — two disagreeing absence numbers on one parent document read as an error. The
   // teacher-facing rail still shows every type.
+  const counts: Record<string, number> = {};
+  for (const r of monthBehavior) {
+    if (r.type === 'late' || r.type === 'absent' || behaviorPoints(r) >= 0) continue;
+    counts[r.type] = (counts[r.type] ?? 0) + 1;
+  }
   const incidents: Record<string, number> = {};
-  for (const ty of NEGATIVE_TYPES) {
-    if (ty === 'late' || ty === 'absent') continue;
-    const n = monthBehavior.filter((r) => r.type === ty).length;
-    if (n > 0) incidents[ty] = n;
+  // Names only for types an admin named; the slip translates the rest itself.
+  const incidentLabels: Record<string, string> = {};
+  for (const key of incidentTypeKeys(behaviorTypes, counts)) {
+    incidents[key] = counts[key];
+    const name = behaviorTypes.find((ty) => ty.key === key)?.name;
+    if (name) incidentLabels[key] = name;
   }
 
   const classById = new Map(classes.map((c) => [c.id, c]));
@@ -117,7 +132,8 @@ export async function buildReportCard(db: TenantDb, studentId: string, month: st
       average: scoreStats(monthScores).average,
       testCount: monthScores.length,
       incidents,
-      praiseCount: monthBehavior.filter((r) => r.type === 'praise').length,
+      incidentLabels,
+      praiseCount: monthBehavior.filter((r) => behaviorPoints(r) > 0).length,
     },
     // Per-class averages, subject resolved through the managed subjects list.
     scoreLines,
