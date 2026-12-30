@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0408 — 2026-12-30
+Security: wrong Zalo login code guesses sent at the same moment are now counted one by one, so the 5-guess limit holds. All server tests pass again.
+
 ## v0.0407 — 2026-12-30
 Config has a Behavior types section: add, rename, recolor, reorder, turn off, and set ranking points
 

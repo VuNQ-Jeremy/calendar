@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { env, SELF } from 'cloudflare:test';
+import { env } from 'cloudflare:test';
+import { RouterContextProvider } from 'react-router';
+import { cloudflareCtx } from '../app/load-context';
+import { action } from '../app/routes/api.pvp.faceoff';
 import { createRawDb } from '../server/db/internal';
 import { TenantDb, PRIMARY_TENANT_ID } from '../server/db/index';
 import * as authSvc from '../server/services/auth';
@@ -46,7 +49,11 @@ async function seedStaffSession(email) {
 /** Same shape as seedStaffSession, but the account hangs off a student row instead of staff. */
 async function seedStudentSession(email) {
   const d = db();
-  const studentRow = await peopleSvc.createStudent(d, { name: 'Faceoff Student', color: 'blue' });
+  const studentRow = await peopleSvc.createStudent(d, {
+    name: 'Faceoff Student',
+    color: 'blue',
+    classIds: [],
+  });
   const accountId = crypto.randomUUID();
   await d.insert(accounts).values({
     id: accountId,
@@ -58,12 +65,20 @@ async function seedStudentSession(email) {
   return authSvc.createSession(d.raw, accountId, false);
 }
 
-const post = (token, body) =>
-  SELF.fetch('https://example.com/api/pvp/faceoff', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+/** The route's own action, called as React Router would: the test worker serves no /api routes. */
+const post = (token, body) => {
+  const context = new RouterContextProvider();
+  context.set(cloudflareCtx, { env, ctx: { waitUntil() {}, passThroughOnException() {} } });
+  return action({
+    request: new Request('https://example.com/api/pvp/faceoff', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+    params: {},
+    context,
   });
+};
 
 describe('POST /api/pvp/faceoff', () => {
   it('records a duel and rejects the refusals', async () => {
@@ -73,8 +88,16 @@ describe('POST /api/pvp/faceoff', () => {
       { name: `Faceoff API ${crypto.randomUUID()}`, description: null, color: 'orange' },
       [{ word: 'cat', meaningVi: 'con mèo' }],
     );
-    const a = await peopleSvc.createStudent(d, { name: 'Faceoff A', color: 'green' });
-    const b = await peopleSvc.createStudent(d, { name: 'Faceoff B', color: 'blue' });
+    const a = await peopleSvc.createStudent(d, {
+      name: 'Faceoff A',
+      color: 'green',
+      classIds: [],
+    });
+    const b = await peopleSvc.createStudent(d, {
+      name: 'Faceoff B',
+      color: 'blue',
+      classIds: [],
+    });
 
     // Seed a staff session the same way test-worker/live-hub.test.js does, and a student one.
     const staffToken = await seedStaffSession('faceoff-api-staff@test.com');

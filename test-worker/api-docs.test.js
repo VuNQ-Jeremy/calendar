@@ -121,9 +121,13 @@ describe('the served document', () => {
     expect(Object.keys(spec.paths).length).toBeGreaterThan(70);
   });
 
-  it('is cached after the first build', () => {
-    // Same string identity on the second call: the document is assembled once per isolate.
-    expect(getSpecJson('https://mochi.example')).toBe(getSpecJson('https://ignored.example'));
+  it('names the origin it was asked for, even once another origin is cached', () => {
+    // Cached per origin: one isolate answers for both the app host and the marketing host, and a
+    // single cached document would tell one of them to call the other.
+    const servers = (origin) => JSON.parse(getSpecJson(origin)).servers;
+    expect(servers('https://one.example')).toEqual([{ url: 'https://one.example' }]);
+    expect(servers('https://two.example')).toEqual([{ url: 'https://two.example' }]);
+    expect(servers('https://one.example')).toEqual([{ url: 'https://one.example' }]);
   });
 });
 
@@ -137,6 +141,13 @@ const ROUTE_FILES = new Map([
   ['api/auth/redeem-invite', 'api.auth.redeem-invite'],
   ['api/auth/request-reset', 'api.auth.request-reset'],
   ['api/auth/change-password', 'api.auth.change-password'],
+  ['api/auth/otp-request', 'api.auth.otp-request'],
+  ['api/auth/otp-verify', 'api.auth.otp-verify'],
+  ['api/auth/otp-pick', 'api.auth.otp-pick'],
+  ['api/auth/otp-set-password', 'api.auth.otp-set-password'],
+  ['api/game-rooms', 'api.game-rooms'],
+  ['api/pvp/ladder', 'api.pvp.ladder'],
+  ['api/pvp/faceoff', 'api.pvp.faceoff'],
   ['api/bootstrap', 'api.bootstrap'],
   ['api/dashboard', 'api.dashboard'],
   ['api/events/:id?', 'api.events'],

@@ -3,7 +3,7 @@ import { env, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { createRawDb } from '../server/db/internal';
 import { TenantDb, PRIMARY_TENANT_ID } from '../server/db/index';
 import * as flashcardsSvc from '../server/services/flashcards';
-import { pvpMatches, pvpMatchPlayers } from '../server/db/schema';
+import { pvpMatches, pvpMatchPlayers, staff, students } from '../server/db/schema';
 import { eq } from 'drizzle-orm';
 
 /**
@@ -191,6 +191,16 @@ describe('GameRoom /connect', () => {
 describe('GameRoom full game', () => {
   it('plays two questions to finish and persists the match', async () => {
     const topic = await seedTopic();
+    // Real rows behind both players: the stored match has foreign keys to them.
+    const d = db();
+    await d.insert(staff).values({
+      id: 'host-1',
+      name: 'Teacher',
+      email: 'room-host@test.com',
+      role: 'Teacher',
+      color: 'orange',
+    });
+    await d.insert(students).values({ id: 'student-1', name: 'Vy', color: 'blue' });
     const stub = freshRoom();
     const init = baseInitBody(topic.id);
     await stub.fetch('https://game-room.internal/init', {
@@ -244,7 +254,7 @@ describe('GameRoom full game', () => {
     expect(finish.standings).toHaveLength(2);
 
     const rawDb = createRawDb(env);
-    const matches = await rawDb.select().from(pvpMatches).where(eq(pvpMatches.code, 'QZ4X'));
+    const matches = await rawDb.select().from(pvpMatches).where(eq(pvpMatches.topicId, topic.id));
     expect(matches).toHaveLength(1);
     expect(matches[0].mode).toBe('quiz');
     const players = await rawDb

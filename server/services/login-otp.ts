@@ -1,4 +1,4 @@
-import { eq, and, inArray, isNull } from 'drizzle-orm';
+import { eq, and, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import {
   accounts,
@@ -383,12 +383,24 @@ export async function verifyLoginCode(
     return fail();
   }
 
-  // Increment BEFORE comparing — a burst of parallel guesses against the same challenge cannot
-  // all read `attempts` before any of them writes it back.
-  await rawDb
+  // Claim an attempt BEFORE comparing, in ONE conditional statement. The ceiling has to be tested
+  // and the counter moved by the database together: writing back `row.attempts + 1` let a burst of
+  // parallel guesses all read the same count, so any number of them cost a single attempt.
+  const claimed = await rawDb
     .update(loginCodes)
-    .set({ attempts: row.attempts + 1 })
-    .where(eq(loginCodes.id, row.id));
+    .set({ attempts: sql`${loginCodes.attempts} + 1` })
+    .where(
+      and(
+        eq(loginCodes.id, row.id),
+        lt(loginCodes.attempts, MAX_ATTEMPTS),
+        isNull(loginCodes.consumedAt),
+      ),
+    )
+    .returning({ id: loginCodes.id });
+  if (!claimed.length) {
+    await codeHash(challengeId, code); // same work as a guess that was compared
+    return fail();
+  }
 
   if ((await codeHash(row.id, code)) !== row.codeHash) return fail();
 

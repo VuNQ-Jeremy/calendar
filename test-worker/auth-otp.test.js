@@ -303,7 +303,26 @@ describe('verifyLoginCode', () => {
 
     const row = (await d.raw.select().from(loginCodes).where(eq(loginCodes.id, challengeId)))[0];
     expect(row.attempts).toBe(5);
-  });
+    // Six refusals, each held back a full second by design, so the default 5s cannot fit them.
+  }, 15_000);
+
+  it('counts guesses sent at the same moment one by one', async () => {
+    const d = db();
+    await seedStudentWithPhone(d, { phone: '+84901000003', chatId: 'c-burst' });
+    const { challengeId } = await requestLoginCode(d.raw, ON, '0901000003');
+    const code = lastCodeSent();
+    const wrong = code === '000000' ? '111111' : '000000';
+
+    const burst = await Promise.all(
+      Array.from({ length: 12 }, () => verifyLoginCode(d.raw, challengeId, wrong)),
+    );
+    expect(burst.every((r) => r.ok === false)).toBe(true);
+
+    // The burst alone used up the challenge: the right code no longer opens it.
+    expect((await verifyLoginCode(d.raw, challengeId, code)).ok).toBe(false);
+    const row = (await d.raw.select().from(loginCodes).where(eq(loginCodes.id, challengeId)))[0];
+    expect(row.attempts).toBe(5);
+  }, 15_000);
 
   it('is single-use: a second verify of an already-consumed challenge fails', async () => {
     const d = db();

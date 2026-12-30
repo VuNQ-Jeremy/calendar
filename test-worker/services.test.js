@@ -838,7 +838,7 @@ describe('auth service — password reset', () => {
     const token = await authSvc.createSession(d.raw, accountId, true);
 
     // Request reset
-    const { devUrl } = await authSvc.requestReset(d.raw, 'reset@test.com');
+    const { devUrl } = await authSvc.requestReset(d.raw, 'reset@test.com', env, 'http://localhost');
     expect(typeof devUrl).toBe('string');
     const resetToken = new URL('http://localhost' + devUrl).searchParams.get('token');
     expect(resetToken).toBeTruthy();

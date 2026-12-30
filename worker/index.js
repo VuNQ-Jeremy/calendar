@@ -16,6 +16,9 @@ export { ZaloPoller } from '../workers/zalo-poller';
 // RATE_LIMITER binding, which vitest-pool-workers can only build from this module.
 export { RateLimiter } from '../workers/rate-limiter';
 
+// Same reason: test-worker/game-room.test.js plays whole battles through the GAME_ROOM binding.
+export { GameRoom } from '../workers/game-room';
+
 export default {
   async fetch(request, env) {
     if (new URL(request.url).pathname === '/ws') return handleLiveUpgrade(request, env);

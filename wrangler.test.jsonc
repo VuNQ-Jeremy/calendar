@@ -31,10 +31,12 @@
       // and assert the Nth call is refused, which is the whole point of replacing the native
       // binding that never refused anything.
       { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
+      { "name": "GAME_ROOM", "class_name": "GameRoom" },
     ],
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["LiveHub", "ZaloPoller"] },
     { "tag": "v2", "new_sqlite_classes": ["RateLimiter"] },
+    { "tag": "v3", "new_sqlite_classes": ["GameRoom"] },
   ],
 }
