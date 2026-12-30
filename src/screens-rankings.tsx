@@ -205,12 +205,12 @@ export function RankingsScreen() {
       else attendanceBy.set(r.studentId, [r.status]);
     }
 
-    const behaviorBy = new Map<string, string[]>();
+    const behaviorBy = new Map<string, number[]>();
     for (const r of behavior) {
       if (!inScope(r.classId)) continue;
       const list = behaviorBy.get(r.studentId);
-      if (list) list.push(r.type);
-      else behaviorBy.set(r.studentId, [r.type]);
+      if (list) list.push(r.points);
+      else behaviorBy.set(r.studentId, [r.points]);
     }
 
     const scoresBy = new Map<string, number[]>();
@@ -244,7 +244,7 @@ export function RankingsScreen() {
     const rows: RankRowInput[] = roster.map((s) => ({
       studentId: s.id,
       attendanceStatuses: attendanceBy.get(s.id) ?? [],
-      behaviorTypes: behaviorBy.get(s.id) ?? [],
+      behaviorPoints: behaviorBy.get(s.id) ?? [],
       scores: scoresBy.get(s.id) ?? [],
       remarkRatings: remarksBy.get(s.id) ?? null,
       checkin: checkinBy.get(s.id) ?? null,
@@ -285,7 +285,7 @@ export function RankingsScreen() {
       behavior,
       (r) => r.classId,
       (r) => r.studentId,
-      (r) => r.type,
+      (r) => r.points,
     );
     const scoresBy = bucketByClass(
       scores,
@@ -310,7 +310,7 @@ export function RankingsScreen() {
         const rows: RankRowInput[] = roster.map((s) => ({
           studentId: s.id,
           attendanceStatuses: attendanceBy.get(cls.id)?.get(s.id) ?? [],
-          behaviorTypes: behaviorBy.get(cls.id)?.get(s.id) ?? [],
+          behaviorPoints: behaviorBy.get(cls.id)?.get(s.id) ?? [],
           scores: scoresBy.get(cls.id)?.get(s.id) ?? [],
           remarkRatings: remarksBy.get(s.id) ?? null,
           checkin: checkinByClass?.[cls.id]?.[s.id] ?? null,

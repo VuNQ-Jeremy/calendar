@@ -61,6 +61,16 @@ describe('weekStart()', () => {
 });
 
 describe('bucketBehaviorByWeek()', () => {
+  it('counts by the sign of the points, not by the type', () => {
+    const records = [
+      beh('2026-06-23', 'custom', -0.5),
+      beh('2026-06-23', 'late', 0), // re-pointed to a plain note
+      beh('2026-06-23', 'helpful', 2),
+    ];
+    const [b] = bucketBehaviorByWeek(records, 1, '2026-06-24');
+    expect(b.counts).toEqual({ custom: 1 });
+  });
+
   it('returns exactly N buckets ending at the current week', () => {
     const buckets = bucketBehaviorByWeek([], 4, '2026-06-24');
     expect(buckets.length).toBe(4);

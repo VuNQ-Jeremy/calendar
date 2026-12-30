@@ -11,7 +11,7 @@
  *
  *   1. attendance — present=1, late=0.5, absent=0; `excused` is skipped entirely (an approved
  *      absence is not a mark against the student), ratio × 10.
- *   2. behaviour  — starts at 10, −1 per negative record, +0.5 per praise, clamped to [0, 10].
+ *   2. behaviour  — starts at 10, plus the points stored on each record, clamped to [0, 10].
  *   3. remark     — the teacher's monthly 1–5 star ratings, averaged, × 2. Remarks are
  *      student-wide (there is no class column), so they survive a class filter unchanged.
  *   4. check-in   — full kiosk check-ins over counted sessions, × 10 (shared/logic/checkin.ts).
@@ -27,7 +27,6 @@
  * DISPLAY the same score always share a rank.
  */
 
-import { NEGATIVE_TYPES, type BehaviorTypeId } from './assess';
 import { checkinComponent, type TuiMuMonthTally } from './checkin';
 
 export interface RankingWeights {
@@ -38,17 +37,13 @@ export interface RankingWeights {
 
 export const DEFAULT_RANKING_WEIGHTS: RankingWeights = { attitude: 40, score: 60 };
 
-/** Behaviour component tuning, exported so the tests and any future UI copy stay in agreement. */
-export const RANK_NEGATIVE_PENALTY = 1;
-export const RANK_PRAISE_BONUS = 0.5;
-
 /** One student's month, already filtered to the month (and to the class, when one is selected). */
 export interface RankRowInput {
   studentId: string;
   /** `attendance_records.status` values. */
   attendanceStatuses: string[];
-  /** `behavior_records.type` values; unrecognised values are ignored. */
-  behaviorTypes: string[];
+  /** `behavior_records.points` values, signed. Zeroes are notes and are ignored. */
+  behaviorPoints: number[];
   /** `score_records.score` values, 0–10. */
   scores: number[];
   /** `monthly_remarks.ratings` for this student and month, or null when no remark exists. */
@@ -94,14 +89,11 @@ export function attendanceComponent(statuses: string[]): number | null {
   return round1((points / counted) * 10);
 }
 
-/** 10 − 1 per negative record, +0.5 per praise, clamped to [0, 10]. Null with no records. */
-export function behaviorComponent(types: string[]): number | null {
-  if (types.length === 0) return null;
-  let score = 10;
-  for (const t of types) {
-    if (NEGATIVE_TYPES.includes(t as BehaviorTypeId)) score -= RANK_NEGATIVE_PENALTY;
-    else if (t === 'praise') score += RANK_PRAISE_BONUS;
-  }
+/** 10 plus the records' signed points, clamped to [0, 10]. Null when nothing carries points. */
+export function behaviorComponent(points: number[]): number | null {
+  const counted = points.filter((p) => p !== 0);
+  if (counted.length === 0) return null;
+  const score = counted.reduce((a, b) => a + b, 10);
   return round1(Math.min(10, Math.max(0, score)));
 }
 
@@ -138,7 +130,7 @@ export function computeMonthRankings(
 ): StudentRanking[] {
   const computed: StudentRanking[] = rows.map((r) => {
     const attendance = attendanceComponent(r.attendanceStatuses);
-    const behavior = behaviorComponent(r.behaviorTypes);
+    const behavior = behaviorComponent(r.behaviorPoints);
     const remark = remarkComponent(r.remarkRatings);
     const checkin = checkinComponent(r.checkin);
     const parts = [attendance, behavior, remark, checkin].filter((x): x is number => x != null);

@@ -19,7 +19,7 @@ function row(studentId: string, over: Partial<RankRowInput> = {}): RankRowInput 
   return {
     studentId,
     attendanceStatuses: [],
-    behaviorTypes: [],
+    behaviorPoints: [],
     scores: [],
     remarkRatings: null,
     ...over,
@@ -46,29 +46,25 @@ describe('attendanceComponent()', () => {
 });
 
 describe('behaviorComponent()', () => {
-  it('is null when nothing was recorded', () => {
+  it('is null with no records', () => {
     expect(behaviorComponent([])).toBeNull();
   });
 
-  it('caps praise at 10', () => {
-    expect(behaviorComponent(['praise'])).toBe(10);
+  it('gives the scores it gave before points were configurable', () => {
+    expect(behaviorComponent([0.5])).toBe(10); // praise is capped
+    expect(behaviorComponent([-1, -1])).toBe(8);
+    expect(behaviorComponent([-1, 0.5])).toBe(9.5);
+    expect(behaviorComponent(Array(12).fill(-1))).toBe(0); // floored
   });
 
-  it('subtracts one per negative record', () => {
-    expect(behaviorComponent(['late', 'disruptive'])).toBe(8);
-    expect(behaviorComponent(['no_review'])).toBe(9);
+  it('adds up different points without float noise', () => {
+    expect(behaviorComponent([-0.1, -0.2])).toBe(9.7);
+    expect(behaviorComponent([-2, -0.5, 1])).toBe(8.5);
   });
 
-  it('nets praise against negatives', () => {
-    expect(behaviorComponent(['missing_homework', 'praise'])).toBe(9.5);
-  });
-
-  it('floors at zero', () => {
-    expect(behaviorComponent(Array(12).fill('absent'))).toBe(0);
-  });
-
-  it('ignores unrecognised types', () => {
-    expect(behaviorComponent(['not_a_real_type'])).toBe(10);
+  it('ignores 0-point notes, even when they are all there is', () => {
+    expect(behaviorComponent([0, -1])).toBe(9);
+    expect(behaviorComponent([0, 0])).toBeNull();
   });
 });
 
@@ -153,7 +149,7 @@ describe('computeMonthRankings()', () => {
       [
         row('s1', {
           attendanceStatuses: ['present', 'present'], // 10
-          behaviorTypes: ['late'], // 9
+          behaviorPoints: [-1], // 9
           remarkRatings: { rc_attitude: 4 }, // 8
           scores: [5],
         }),

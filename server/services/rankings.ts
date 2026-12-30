@@ -8,6 +8,7 @@ import {
   settings,
 } from '../db/schema';
 import type { TenantDb } from '../db/index';
+import { behaviorPoints } from '../../shared/logic/assess';
 import { DEFAULT_RANKING_WEIGHTS, type RankingWeights } from '../../shared/logic/rankings';
 import { record } from './audit';
 
@@ -142,20 +143,26 @@ export async function listMonthScores(db: TenantDb, month: string): Promise<Rank
     .orderBy(asc(scoreRecords.date));
 }
 
-export type RankBehaviorRow = { studentId: string; classId: string | null; type: string };
+export type RankBehaviorRow = { studentId: string; classId: string | null; points: number };
 
 export async function listMonthBehavior(db: TenantDb, month: string): Promise<RankBehaviorRow[]> {
   const [start, end] = monthRange(month);
-  return db.raw
+  const rows = await db.raw
     .select({
       studentId: behaviorRecords.studentId,
       classId: behaviorRecords.classId,
       type: behaviorRecords.type,
+      points: behaviorRecords.points,
     })
     .from(behaviorRecords)
     .where(
       db.own(behaviorRecords, gte(behaviorRecords.date, start), lte(behaviorRecords.date, end)),
     );
+  return rows.map((r) => ({
+    studentId: r.studentId,
+    classId: r.classId,
+    points: behaviorPoints(r),
+  }));
 }
 
 export type RankRemarkRow = { studentId: string; ratings: Record<string, number> };

@@ -115,6 +115,7 @@ export function incidentTypeKeys(
 export interface BehaviorLike {
   date: string;
   type: string;
+  points?: number | null;
 }
 
 /** The minimum a score record must have for `scoreStats`. */
@@ -137,7 +138,7 @@ export type WeekBucket = { key: string; counts: Record<string, number>; total: n
 
 /**
  * Last `weeks` week-buckets ending at the week containing `todayIso`.
- * Only NEGATIVE_TYPES are counted. Weeks with zero incidents still appear
+ * Only records with points below 0 are counted. Weeks with zero incidents still appear
  * (an empty week is the visual evidence of improvement).
  */
 export function bucketBehaviorByWeek(
@@ -159,7 +160,7 @@ export function bucketBehaviorByWeek(
     keys.map((k) => [k, { key: k, counts: {}, total: 0 }]),
   );
   for (const r of records) {
-    if (!NEGATIVE_TYPES.includes(r.type as BehaviorTypeId)) continue;
+    if (behaviorPoints(r) >= 0) continue; // praise and notes are not incidents
     const b = buckets.get(weekStart(r.date));
     if (!b) continue; // outside the window
     b.counts[r.type] = (b.counts[r.type] || 0) + 1;
@@ -202,7 +203,7 @@ export function bucketBehaviorByWeekInMonth(records: BehaviorLike[], month: stri
   );
   for (const r of records) {
     if (!r.date.startsWith(month)) continue;
-    if (!NEGATIVE_TYPES.includes(r.type as BehaviorTypeId)) continue;
+    if (behaviorPoints(r) >= 0) continue; // praise and notes are not incidents
     const b = buckets.get(weekStart(r.date));
     if (!b) continue;
     b.counts[r.type] = (b.counts[r.type] || 0) + 1;

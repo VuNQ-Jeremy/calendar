@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0404 — 2026-12-30
+Rankings add up the points stored on behavior records; scores are unchanged
+
 ## v0.0403 — 2026-12-30
 Each behavior record now remembers the points it was logged with
 
