@@ -61,13 +61,7 @@ test.describe('CRUD: assessments', () => {
     const cls = `E2E sheet class ${stamp}`;
     const score = (name: string) => page.getByLabel(`Score for ${name}`, { exact: true });
     const row = (name: string) => page.locator('.assess-class__table tbody tr', { hasText: name });
-    const saveButton = page.locator('.assess-class__foot .mochi-btn.is-primary');
-    const save = async () => {
-      const post = k.posted('/assessments');
-      await saveButton.click();
-      await post;
-      await expect(page.getByText('All changes saved')).toBeVisible();
-    };
+    const savedRows = page.locator('.assess-class__status', { hasText: /^Saved$/ });
 
     // A Khối 9 book with two units, and a Khối 9 class: the cards come from the grade alone.
     await page.goto('/vocabulary');
@@ -98,7 +92,7 @@ test.describe('CRUD: assessments', () => {
     await k.dlg.getByRole('button', { name: 'Save class' }).click();
     await made;
 
-    const card = (name: string) => page.locator('.assess-units button', { hasText: name });
+    const card = (name: string) => page.locator('.assess-units').getByRole('button', { name });
     const openSheet = async () => {
       await page.goto('/assessments');
       await k.on(page).pickSel('Class', cls);
@@ -107,19 +101,20 @@ test.describe('CRUD: assessments', () => {
     await expect(card('E2E Alpha')).toHaveAttribute('aria-pressed', 'true');
     await card('E2E Beta').click();
     await expect(card('E2E Beta')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByText('0 of 3 scored')).toBeVisible();
-    await expect(saveButton).toBeDisabled();
+    await expect(card('E2E Beta')).toContainText('0/3');
 
     // Enter walks down the list, whatever order the roster comes in; a decimal comma is a decimal.
     const boxes = page.locator('.assess-class__table [data-score]');
     await boxes.nth(0).fill('8,5');
     await boxes.nth(0).press('Enter');
     await expect(boxes.nth(1)).toBeFocused();
+    // Nothing to press: the score saves itself.
+    await expect(card('E2E Beta')).toContainText('1/3');
+    await expect(savedRows).toHaveCount(1);
 
-    // Out of range is flagged on its row and blocks the save.
+    // Out of range is flagged on its row and is not saved.
     await boxes.nth(1).fill('11');
     await expect(page.getByText('Use 0 to 10')).toBeVisible();
-    await expect(saveButton).toBeDisabled();
 
     // Paste a spreadsheet column from the second row down.
     await boxes.nth(1).evaluate((el) => {
@@ -129,17 +124,15 @@ test.describe('CRUD: assessments', () => {
         new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
       );
     });
-    await expect(page.getByText('3 of 3 scored')).toBeVisible();
-    await save();
+    await expect(savedRows).toHaveCount(3);
 
     // Saved for real: the class opens on the unit being marked, and the other unit is still blank.
     await openSheet();
     await expect(card('E2E Beta')).toHaveAttribute('aria-pressed', 'true');
     await expect(card('E2E Beta')).toContainText('3/3');
-    await expect(page.getByText('3 of 3 scored')).toBeVisible();
     await expect(boxes.nth(0)).toHaveValue('8.5');
     await card('E2E Alpha').click();
-    await expect(page.getByText('0 of 3 scored')).toBeVisible();
+    await expect(boxes.nth(0)).toHaveValue('');
     await card('E2E Beta').click();
 
     // A unit with scores cannot be deleted.
@@ -157,24 +150,35 @@ test.describe('CRUD: assessments', () => {
     await score('Mia Chen').fill('7');
     await page.getByLabel('Notes for Mia Chen').fill('E2E class note');
     await expect(row('Mia Chen').getByText('Not saved yet')).toBeVisible();
-    await save();
     await expect(row('Mia Chen').getByText('Saved', { exact: true })).toBeVisible();
 
-    // Unsaved scores survive a look at the other view, and leaving the page asks first.
-    await score('Mia Chen').fill('6');
+    // A half-typed decimal survives its own save.
+    await score('Mia Chen').fill('6.');
+    await expect(row('Mia Chen').getByText('Saved', { exact: true })).toBeVisible();
+    await expect(score('Mia Chen')).toHaveValue('6.');
+
+    // Leaving waits for the save, with no question asked.
+    await score('Mia Chen').fill('6.5');
+    await page.locator('.sb__item', { hasText: 'Rankings' }).click();
+    await page.waitForURL(/\/rankings/);
+    await openSheet();
+    await expect(score('Mia Chen')).toHaveValue('6.5');
+
+    // What cannot be saved is asked about, and survives a look at the other view.
+    await score('Mia Chen').fill('11');
     await page.getByRole('button', { name: 'One student' }).click();
     await page.getByRole('button', { name: 'Whole class' }).click();
-    await expect(score('Mia Chen')).toHaveValue('6');
+    await expect(score('Mia Chen')).toHaveValue('11');
     await page.locator('.sb__item', { hasText: 'Rankings' }).click();
     await k.dlgOf('Leave without saving?').getByRole('button', { name: 'Cancel' }).click();
-    await expect(score('Mia Chen')).toHaveValue('6');
+    await expect(score('Mia Chen')).toHaveValue('11');
 
-    // Clearing a saved score deletes it.
-    for (let i = 0; i < 3; i++) await boxes.nth(i).fill('');
+    // Clearing a score deletes it, once its row is left.
     await page.getByLabel('Notes for Mia Chen').fill('');
-    await expect(page.getByText('Will be deleted')).toHaveCount(3);
-    await save();
-    await expect(page.getByText('0 of 3 scored')).toBeVisible();
+    for (let i = 0; i < 3; i++) await boxes.nth(i).fill('');
+    await expect(page.getByText('Will be deleted')).toBeVisible();
+    await boxes.nth(2).blur();
+    await expect(card('E2E Beta')).toContainText('0/3');
 
     // Clean up: the class, then the book and its units.
     await page.goto('/classes');

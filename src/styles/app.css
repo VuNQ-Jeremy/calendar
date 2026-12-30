@@ -1512,36 +1512,47 @@ body {
   flex-direction: column;
   gap: var(--space-4);
 }
-/* the unit cards: two rows show, a longer list scrolls so the score sheet keeps its height */
+/* class dropdown and unit cards on one line; the book name lines up with the dropdown's label */
+.assess-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.assess-pick > .mochi-field {
+  flex: 0 0 160px;
+  margin-bottom: 0;
+}
+/* a very long list scrolls, so the score sheet keeps its height */
 .assess-units {
-  max-height: 196px;
-  margin-top: var(--space-3);
-  padding: 2px;
+  flex: 1 1 280px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  max-height: 136px;
+  padding: 0 2px 2px;
   overflow-y: auto;
 }
 .assess-units h2 {
-  margin: 0 0 var(--space-2);
+  margin: 3px 0 9px;
   font-size: var(--text-sm);
 }
 .assess-units__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: var(--space-2);
-}
-.assess-units__grid + h2 {
-  margin-top: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .assess-units button {
-  min-width: 0;
-  min-height: 60px;
-  padding: var(--space-2) var(--space-3);
+  min-width: 62px;
+  height: 44px;
+  padding: 0 var(--space-2);
   border: var(--border-width) solid var(--border-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--surface-card);
   color: var(--text-body);
   font: inherit;
   font-size: var(--text-sm);
-  text-align: left;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
 }
 .assess-units button:hover {
@@ -1552,20 +1563,11 @@ body {
   background: var(--brand-soft);
   color: var(--brand-soft-ink);
 }
-.assess-units button > span:first-child {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
+.assess-units button > * {
+  display: block;
 }
 .assess-units small {
   font-size: var(--text-xs);
-}
-.assess-units__name {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .assess-class__body {
   flex: 1;
@@ -1732,43 +1734,15 @@ body {
   height: 100%;
   border-radius: 0 4px 4px 0;
 }
-.assess-class__foot {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-5);
-  padding-top: var(--space-3);
-  border-top: var(--border-width) solid var(--border-subtle);
-  font-size: var(--text-sm);
-}
-.assess-class__foot strong {
-  color: var(--text-strong);
-}
-.assess-class__msg {
-  flex: 1 1 200px;
-  text-align: right;
-}
-/* dark ink on the brand orange: the usual white is 2.2:1 */
-.assess-class__foot .mochi-btn.is-primary {
-  color: var(--ink-900);
-}
 @media (max-width: 1100px) {
   /* stacked: sheet, then charts. The page itself scrolls, since the filters alone can fill a
-     phone, and the save bar sticks to the bottom of the screen. */
+     phone. */
   .assess-page:has(> .assess-class) {
     flex: none;
     overflow: visible;
   }
   .assess-class__body {
     flex-direction: column;
-  }
-  .assess-class__foot {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    padding-bottom: var(--space-3);
-    background: var(--bg-page);
   }
   .assess-class__sheet {
     flex: none;
@@ -1780,17 +1754,6 @@ body {
     overflow: visible;
   }
 }
-@media (max-width: 720px) {
-  /* the charts right above already carry these two numbers */
-  .assess-class__foot > span:not(.assess-class__msg),
-  .assess-class__msg:empty {
-    display: none;
-  }
-  .assess-class__foot > .mochi-btn {
-    margin-left: auto;
-  }
-}
-
 /* assessments report tab: the month summary is a rail beside the remark form, so writing a
    report never scrolls the numbers you are writing about off the screen. */
 .assess-report {

@@ -549,7 +549,7 @@ function AssessmentsScreen() {
   const today = iso(schoolToday());
   const currentMonth = today.slice(0, 7);
   const reportMonth = monthFilter ?? currentMonth;
-  const sheet = useScoreSheet();
+  const sheet = useScoreSheet(scores, today);
   // The class sheet needs a real class, so with the filter on "All classes" it opens the first.
   const sheetClassId = classFilter === 'all' ? (classes[0]?.id ?? '') : classFilter;
   const showSheet = tab === 'scores' && scoreView === 'class' && sheetClassId !== '';

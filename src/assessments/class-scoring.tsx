@@ -2,7 +2,8 @@
  * Scoring one unit for a whole class: pick the class, pick a unit card, then type down the column.
  *
  * The cards are the units of the books taught in the class's grade. There is no date to pick: a new
- * score is filed under today, and correcting one later keeps the day it was first given.
+ * score is filed under today, and correcting one later keeps the day it was first given. There is no
+ * Save button either: typed scores save themselves.
  *
  * The typed-but-unsaved scores live in `useScoreSheet`, which the screen itself mounts, so moving
  * to another tab or to the one-student view and back does not lose them. They are kept per unit,
@@ -39,10 +40,14 @@ const { Card, Button, Avatar } = DS;
 /** How many tests the class-average chart shows before the oldest drop off. */
 const TREND_TESTS = 6;
 
-type Cell = { score: string; notes: string };
+/** `saved`: stored already, and only kept because the row is still being typed in. */
+type Cell = { score: string; notes: string; saved?: boolean };
 /** student id -> what was typed. */
 type SheetDraft = Record<string, Cell>;
 type SaveState = 'idle' | 'saved' | 'failed';
+
+/** How long after the last keystroke the typed scores are saved. */
+const SAVE_DELAY_MS = 800;
 
 const BAND_COLOR: Record<ScoreBandId, string> = {
   '9': 'var(--green-500)',
@@ -53,13 +58,36 @@ const BAND_COLOR: Record<ScoreBandId, string> = {
 
 const sameCell = (a: Cell, b: Cell) => a.score === b.score && a.notes === b.notes;
 
-export function useScoreSheet() {
+/** What a typed row comes to, next to the record it already has. */
+function readCell(cell: Cell, was: ScoreRow | undefined) {
+  const parsed = parseScore(cell.score);
+  const bad = parsed === undefined;
+  const value = parsed ?? null;
+  // A note with no score has nothing to be stored on. Ask for the score, don't drop the note.
+  const orphan = !bad && value === null && !was && cell.notes.trim() !== '';
+  const changed =
+    !cell.saved &&
+    !bad &&
+    !orphan &&
+    (was ? value !== was.score || cell.notes.trim() !== (was.notes ?? '').trim() : value !== null);
+  return { value, bad, orphan, changed };
+}
+
+/**
+ * The typed scores, saved on their own shortly after the typing stops.
+ *
+ * Saving lives here and not in the sheet, so what was typed for one unit still gets saved after the
+ * teacher moves to another unit, class or view. One save runs at a time; the rest wait their turn.
+ */
+export function useScoreSheet(scores: ScoreRow[], today: string) {
   const { t } = useLang();
   const fetcher = useFetcher<{ ok?: boolean }>();
   const [confirm, confirmNode] = useConfirm();
   /** class id -> the unit picked for it. */
   const [units, setUnits] = React.useState<Record<string, string>>({});
   const [drafts, setDrafts] = React.useState<Record<string, SheetDraft>>({});
+  /** The row being typed in. */
+  const [editing, setEditing] = React.useState<{ key: string; studentId: string } | null>(null);
   const [saveState, setSaveState] = React.useState<SaveState>('idle');
   // `reply` is the fetcher's data from BEFORE this save, so the previous save's answer, still
   // sitting on the fetcher for a render or two, is never read as this one's.
@@ -68,6 +96,9 @@ export function useScoreSheet() {
     cells: SheetDraft;
     reply: unknown;
   } | null>(null);
+
+  const isEditing = (key: string, studentId: string) =>
+    editing?.key === key && editing.studentId === studentId;
 
   // Settled once the fetcher is idle again, i.e. after the reload: dropping the draft any earlier
   // would flash the old scores.
@@ -79,16 +110,91 @@ export function useScoreSheet() {
       return;
     }
     setSaveState('saved');
-    // Only what was sent: a score typed while the save was in flight is still unsaved.
+    // Only what was sent: a score typed while the save was in flight is still unsaved. The row being
+    // typed in keeps its text ("8." must not turn into "8" before the 5 arrives), marked as saved.
     setDrafts((all) => {
-      const rest = Object.entries(all[sent.key] ?? {}).filter(
-        ([id, cell]) => !sent.cells[id] || !sameCell(sent.cells[id], cell),
-      );
-      return { ...all, [sent.key]: Object.fromEntries(rest) };
+      const next = { ...all[sent.key] };
+      for (const [id, cell] of Object.entries(sent.cells)) {
+        if (!next[id] || !sameCell(next[id], cell)) continue;
+        if (isEditing(sent.key, id)) next[id] = { ...cell, saved: true };
+        else delete next[id];
+      }
+      return { ...all, [sent.key]: next };
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per reply
   }, [sent, fetcher.state, fetcher.data]);
 
-  const dirty = Object.values(drafts).some((d) => Object.keys(d).length > 0);
+  const typed = Object.entries(drafts).flatMap(([key, cells]) => {
+    const [classId, unitId] = key.split('|') as [string, string];
+    const saved = scoresForUnit(scores, classId, unitId);
+    return Object.entries(cells).map(([studentId, cell]) => {
+      const was = saved.get(studentId);
+      return { key, classId, unitId, studentId, cell, was, ...readCell(cell, was) };
+    });
+  });
+  const dirty = sent !== null || typed.some((r) => r.changed || r.bad || r.orphan);
+
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && currentLocation.pathname !== nextLocation.pathname,
+  );
+  const leaving = blocker.state === 'blocked';
+  // A cleared box is a deletion only once the teacher leaves the row: before that they are usually
+  // about to type the new score.
+  const ready = typed.filter(
+    (r) => r.changed && (leaving || r.value !== null || !isEditing(r.key, r.studentId)),
+  );
+
+  React.useEffect(() => {
+    if (sent || saveState === 'failed' || !ready.length) return;
+    const { key, classId, unitId } = ready[0]!;
+    const rows = ready.filter((r) => r.key === key);
+    const save = () => {
+      const payload: ClassScoresInput = {
+        classId,
+        unitId,
+        date: today,
+        entries: rows.map((r) => ({
+          id: r.was?.id ?? null,
+          studentId: r.studentId,
+          score: r.value,
+          notes: r.cell.notes.trim() || null,
+        })),
+      };
+      const fd = new FormData();
+      fd.set('intent', 'save-class-scores');
+      fd.set('payload', JSON.stringify(payload));
+      setSent({
+        key,
+        cells: Object.fromEntries(rows.map((r) => [r.studentId, r.cell])),
+        reply: fetcher.data,
+      });
+      void fetcher.submit(fd, { action: '/assessments', method: 'post' });
+    };
+    const timer = setTimeout(save, leaving ? 0 : SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `ready` comes from these
+  }, [drafts, editing, scores, sent, saveState, leaving, today]);
+
+  // Rows that ended up as they are stored ("8,0" over 8) go back to showing the record. Not during a
+  // save: "back to 8" typed while a 7 is on its way is a change once the 7 lands.
+  React.useEffect(() => {
+    if (sent) return;
+    const done = typed.filter(
+      (r) => !r.changed && !r.bad && !r.orphan && !isEditing(r.key, r.studentId),
+    );
+    if (!done.length) return;
+    setDrafts((all) => {
+      const next = { ...all };
+      for (const r of done) {
+        next[r.key] = { ...next[r.key] };
+        delete next[r.key]![r.studentId];
+      }
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `typed` comes from these
+  }, [drafts, editing, scores, sent]);
+
   React.useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -96,15 +202,19 @@ export function useScoreSheet() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      dirty && currentLocation.pathname !== nextLocation.pathname,
-  );
-  // Ask once per blocked navigation. Closing the dialog re-renders while the blocker still reads
-  // 'blocked', so a plain "is it open" flag would open it straight back up.
+  // Leaving the page waits for the save, and only asks about what cannot be saved. Ask once per
+  // blocked navigation: closing the dialog re-renders while the blocker still reads 'blocked', so a
+  // plain "is it open" flag would open it straight back up.
   const askedFor = React.useRef<unknown>(null);
+  const stuck = saveState === 'failed' || (!sent && !ready.length);
   React.useEffect(() => {
     if (blocker.state !== 'blocked' || askedFor.current === blocker.location) return;
+    if (!dirty) {
+      askedFor.current = blocker.location;
+      blocker.proceed();
+      return;
+    }
+    if (!stuck) return;
     askedFor.current = blocker.location;
     void confirm({
       title: t('assess_leave_title'),
@@ -115,7 +225,7 @@ export function useScoreSheet() {
       if (ok) blocker.proceed();
       else blocker.reset();
     });
-  }, [blocker, confirm, t]);
+  }, [blocker, confirm, t, dirty, stuck]);
 
   return {
     units,
@@ -126,26 +236,13 @@ export function useScoreSheet() {
     saveState,
     saving: sent !== null,
     confirmNode,
-    /** Replace a unit's draft cells; `undefined` drops one, i.e. it is back to what is saved. */
-    edit(key: string, cells: Record<string, Cell | undefined>) {
+    setEditing,
+    /** Take typed cells. The save follows by itself. */
+    edit(key: string, cells: Record<string, Cell>) {
       setSaveState('idle');
-      setDrafts((all) => {
-        const next = { ...all[key] };
-        for (const [id, cell] of Object.entries(cells)) {
-          if (cell) next[id] = cell;
-          else delete next[id];
-        }
-        return { ...all, [key]: next };
-      });
+      setDrafts((all) => ({ ...all, [key]: { ...all[key], ...cells } }));
     },
-    save(key: string, payload: ClassScoresInput) {
-      const fd = new FormData();
-      fd.set('intent', 'save-class-scores');
-      fd.set('payload', JSON.stringify(payload));
-      setSaveState('idle');
-      setSent({ key, cells: drafts[key] ?? {}, reply: fetcher.data });
-      void fetcher.submit(fd, { action: '/assessments', method: 'post' });
-    },
+    retry: () => setSaveState('idle'),
   };
 }
 
@@ -240,18 +337,7 @@ export function ClassScoring({
   const rows = roster.map((student) => {
     const was = saved.get(student.id);
     const cell = draft[student.id] ?? savedCell(student.id);
-    const parsed = parseScore(cell.score);
-    const bad = parsed === undefined;
-    const value = parsed ?? null;
-    // A note with no score has nothing to be stored on. Ask for the score, don't drop the note.
-    const orphan = !bad && value === null && !was && cell.notes.trim() !== '';
-    const changed =
-      !bad &&
-      !orphan &&
-      (was
-        ? value !== was.score || cell.notes.trim() !== (was.notes ?? '').trim()
-        : value !== null);
-    return { student, was, cell, value, bad, orphan, changed };
+    return { student, was, cell, ...readCell(cell, was) };
   });
 
   const scored = rows.filter((r) => r.value !== null) as ((typeof rows)[number] & {
@@ -260,18 +346,14 @@ export function ClassScoring({
   const average = scored.length
     ? Math.round((scored.reduce((a, r) => a + r.value, 0) / scored.length) * 10) / 10
     : null;
-  const changes = rows.filter((r) => r.changed);
-  const deletes = changes.some((r) => r.value === null);
-  const blocked = rows.some((r) => r.bad || r.orphan);
 
   const put = (cells: Record<string, Partial<Cell>>) => {
     setLeftOver(0);
     // Typing settles the unit, so scores arriving from elsewhere can't move the default underneath it.
     sheet.pickUnit(classId, unitId);
-    const next: Record<string, Cell | undefined> = {};
+    const next: Record<string, Cell> = {};
     for (const [id, patch] of Object.entries(cells)) {
-      const cell = { ...(draft[id] ?? savedCell(id)), ...patch };
-      next[id] = sameCell(cell, savedCell(id)) ? undefined : cell;
+      next[id] = { ...(draft[id] ?? savedCell(id)), ...patch, saved: false };
     }
     sheet.edit(key, next);
   };
@@ -296,27 +378,10 @@ export function ClassScoring({
     setLeftOver(values.slice(roster.length - i).filter((v) => v !== '').length);
   };
 
-  const save = () =>
-    sheet.save(key, {
-      classId,
-      unitId,
-      date: today,
-      entries: changes.map((r) => ({
-        id: r.was?.id ?? null,
-        studentId: r.student.id,
-        score: r.value,
-        notes: r.cell.notes.trim() || null,
-      })),
-    });
-
   let message = '';
   let tone = '';
-  if (blocked) [message, tone] = [t('assess_sheet_fix'), 'is-bad'];
-  else if (sheet.saveState === 'failed') [message, tone] = [t('assess_sheet_failed'), 'is-bad'];
+  if (sheet.saveState === 'failed') [message, tone] = [t('assess_sheet_failed'), 'is-bad'];
   else if (leftOver) message = t('assess_paste_extra', { n: leftOver });
-  else if (sheet.saveState === 'saved' && !changes.length)
-    [message, tone] = [t('assess_sheet_saved'), 'is-good'];
-  else if (changes.length && scored.length < rows.length) message = t('assess_sheet_blank');
 
   const trend = [
     ...past,
@@ -326,6 +391,7 @@ export function ClassScoring({
   const status = (r: (typeof rows)[number]) => {
     if (r.bad) return { text: t('assess_row_bad'), tone: 'is-bad' };
     if (r.orphan) return { text: t('assess_row_orphan'), tone: 'is-bad' };
+    if (r.changed && sheet.saving) return { text: t('assess_saving'), tone: 'is-pending' };
     if (r.changed && r.value === null) return { text: t('assess_row_delete'), tone: 'is-bad' };
     if (r.changed) return { text: t('assess_row_unsaved'), tone: 'is-pending' };
     return r.was ? { text: t('assess_row_saved'), tone: 'is-good' } : { text: '', tone: '' };
@@ -333,49 +399,48 @@ export function ClassScoring({
 
   return (
     <div className="assess-class">
-      <Card style={{ padding: 14 }}>
-        <div className="assess-filters">
+      <Card style={{ padding: '10px 14px' }}>
+        <div className="assess-pick">
           <MSelect
             label={t('assess_class')}
             value={classId}
             onChange={onClass}
             options={classes.map((c) => ({ value: c.id, label: c.name }))}
           />
-        </div>
-        {groups.length > 0 && (
-          <div ref={cardsRef} className="assess-units" role="group" aria-label={t('us_unit')}>
-            {groups.map(({ book, units: inBook }) => (
-              <React.Fragment key={book.id}>
-                <h2>{book.name}</h2>
-                <div className="assess-units__grid">
-                  {inBook.map((u) => {
-                    const by = scoresForUnit(scores, classId, u.id);
-                    const n = roster.filter((s) => by.has(s.id)).length;
-                    return (
-                      <button
-                        key={u.id}
-                        type="button"
-                        aria-pressed={u.id === unitId}
-                        onClick={() => {
-                          setLeftOver(0);
-                          sheet.pickUnit(classId, u.id);
-                        }}
-                      >
-                        <span>
-                          <strong>{t('vc_unit_badge', { n: u.unitNo })}</strong>
-                          <small>{t('assess_unit_scored', { n, total: roster.length })}</small>
-                        </span>
-                        <span className="assess-units__name" title={u.name}>
-                          {u.name}
-                        </span>
-                      </button>
-                    );
-                  })}
+          {groups.length > 0 && (
+            <div ref={cardsRef} className="assess-units" role="group" aria-label={t('us_unit')}>
+              {groups.map(({ book, units: inBook }) => (
+                <div key={book.id}>
+                  <h2>{book.name}</h2>
+                  <div className="assess-units__grid">
+                    {inBook.map((u) => {
+                      const by = scoresForUnit(scores, classId, u.id);
+                      const n = roster.filter((s) => by.has(s.id)).length;
+                      const no = t('vc_unit_badge', { n: u.unitNo });
+                      const count = t('assess_unit_scored', { n, total: roster.length });
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          aria-pressed={u.id === unitId}
+                          aria-label={`${no} · ${u.name}, ${count}`}
+                          title={u.name}
+                          onClick={() => {
+                            setLeftOver(0);
+                            sheet.pickUnit(classId, u.id);
+                          }}
+                        >
+                          <strong>{no}</strong>
+                          <small>{count}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </React.Fragment>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </Card>
 
       {!unitId ? (
@@ -400,12 +465,17 @@ export function ClassScoring({
           <div className="assess-class__body">
             <Card className="assess-class__sheet" style={{ padding: 0 }}>
               <div className="assess-class__head">
-                <h2>
-                  {t('assess_sheet_title', {
-                    name: classes.find((c) => c.id === classId)?.name ?? '',
-                    n: roster.length,
-                  })}
-                </h2>
+                <h2>{testName({ typeId: null, unitId })}</h2>
+                {message && (
+                  <span role="status" className={tone}>
+                    {message}
+                  </span>
+                )}
+                {sheet.saveState === 'failed' && (
+                  <Button variant="secondary" size="sm" onClick={sheet.retry}>
+                    {t('m_retry')}
+                  </Button>
+                )}
                 <span>
                   <kbd>Enter</kbd> {t('assess_sheet_enter')}
                 </span>
@@ -432,7 +502,11 @@ export function ClassScoring({
                           : colorOf(scoreColorId(r.value));
                       const st = status(r);
                       return (
-                        <tr key={student.id}>
+                        <tr
+                          key={student.id}
+                          onFocus={() => sheet.setEditing({ key, studentId: student.id })}
+                          onBlur={() => sheet.setEditing(null)}
+                        >
                           <th scope="row">
                             <span className="assess-class__student">
                               <Avatar name={student.name} color={student.color} size="sm" />
@@ -532,32 +606,6 @@ export function ClassScoring({
                 />
               </Card>
             </div>
-          </div>
-
-          <div className="assess-class__foot">
-            <strong>{t('assess_scored', { n: scored.length, total: rows.length })}</strong>
-            <span>
-              {t('assess_class_avg')} <strong>{average ?? '-'}</strong>
-            </span>
-            <span>
-              {t('assess_below_5')} <strong>{scored.filter((r) => r.value < 5).length}</strong>
-            </span>
-            <span role="status" className={`assess-class__msg ${tone}`}>
-              {message}
-            </span>
-            <Button
-              variant="primary"
-              disabled={blocked || !changes.length || sheet.saving}
-              onClick={save}
-            >
-              {sheet.saving
-                ? t('assess_saving')
-                : !changes.length
-                  ? t('assess_save_scores')
-                  : t(deletes ? 'assess_save_changes_n' : 'assess_save_scores_n', {
-                      n: changes.length,
-                    })}
-            </Button>
           </div>
         </>
       )}

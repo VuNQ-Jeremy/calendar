@@ -544,7 +544,7 @@ export const STORIES: TourStory[] = [
       },
       {
         kind: 'check',
-        text: 'Scores tab → Whole class: pick the test student’s class, press a unit card (the units of that class’s grade), type a score on their row only, press Save scores, and watch Score spread and Class average update',
+        text: 'Scores tab → Whole class: pick the test student’s class, press a unit card (the units of that class’s grade), type a score on their row only, and watch its status turn to Saved by itself and Score spread and Class average update',
       },
       {
         kind: 'check',
