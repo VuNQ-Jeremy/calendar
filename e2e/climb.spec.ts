@@ -2,15 +2,13 @@ import { test, expect } from '@playwright/test';
 import { crudGuard, signInStaff, ui } from './crud-helpers';
 
 /**
- * Team climb: the projector game reached from a deck's Battle dialog. It writes nothing to the
+ * Team climb: the projector game reached from Vocabulary, or from a deck next to Battle. It writes nothing to the
  * server, so the lifecycle here is the throwaway deck; the game is driven through one full question.
  */
 test.describe('Team climb', () => {
   crudGuard();
 
-  test('opens from the Battle dialog, plays a question, and returns to the deck', async ({
-    page,
-  }) => {
+  test('opens beside Battle, plays a question, and returns to the deck', async ({ page }) => {
     test.setTimeout(120_000);
     const k = ui(page);
     const topic = `E2E Climb ${Date.now()}`;
@@ -35,8 +33,7 @@ test.describe('Team climb', () => {
       await post;
     }
 
-    await page.getByRole('button', { name: 'Battle' }).click();
-    await page.getByRole('button', { name: 'Team climb on the big screen' }).click();
+    await page.getByRole('button', { name: 'Team climb' }).click();
     await page.waitForURL(/\/climb\/.+/);
 
     // The deck's own words are in play, and the meaning on screen names the right answer.
@@ -51,6 +48,12 @@ test.describe('Team climb', () => {
     await page.goto(topicPath.replace('/vocabulary/', '/climb/'));
     await page.getByRole('button', { name: 'Về bộ từ vựng' }).first().click();
     await page.waitForURL((u) => u.pathname === topicPath);
+
+    // The Vocabulary page opens the same game with no deck picked beforehand.
+    await page.goto('/vocabulary');
+    await page.getByRole('button', { name: 'Team climb' }).click();
+    await page.waitForURL(/\/climb$/);
+    await expect(page.getByRole('button', { name: 'Bắt đầu' })).toBeVisible();
 
     // ---- Cleanup. ----
     await page.goto('/vocabulary');

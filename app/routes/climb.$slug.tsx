@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs } from 'react-router';
+import { redirect, type LoaderFunctionArgs } from 'react-router';
 import page from '../../src/flashcards/climb/page.html?raw';
 import { tenantDbFor } from '../../server/db/index';
 import { cloudflareCtx } from '../../app/load-context';
@@ -15,37 +15,49 @@ import { climbWords, scriptJson } from '../../shared/logic/climb';
  * with a full page load, never a client navigation. It runs entirely in the browser and records
  * nothing: teams are not students, so there is no result to store.
  *
- * Every deck of the same book travels with the page, so the teacher can mix units in the game's own
- * setup screen. A deck outside any book is sent alone.
+ * Units are chosen inside the game. `/climb` opens on a whole book, `/climb/:slug` on that deck's
+ * book with the deck already picked, and `?book=` switches book from the game's setup screen. Only
+ * one book travels with the page, so a large library does not make it heavy. Decks outside any book
+ * form a group of their own.
  */
+const LOOSE = 'loose';
+
 export async function loader({ request, context, params }: LoaderFunctionArgs) {
   const env = context.get(cloudflareCtx).env;
   const su = await requireLearner(request, env);
   const db = tenantDbFor(env, su);
-  const topic = await flashcardsSvc.getTopicBySlug(db, params.slug!);
-  if (!topic) throw new Response('Not found', { status: 404 });
+  const topic = params.slug ? await flashcardsSvc.getTopicBySlug(db, params.slug) : null;
+  if (params.slug && !topic) throw new Response('Not found', { status: 404 });
 
-  const units = await curriculaSvc.unitsByTopic(db);
-  const book = units[topic.id]?.curriculumId;
-  const topics = book ? await flashcardsSvc.listTopics(db) : [];
-  const siblings = topics
-    .filter((tp) => units[tp.id]?.curriculumId === book)
-    .sort((a, b) => units[a.id].unitNo - units[b.id].unitNo);
-  const decks = siblings.length ? siblings : [topic];
+  const [units, curricula, topics] = await Promise.all([
+    curriculaSvc.unitsByTopic(db),
+    curriculaSvc.list(db),
+    flashcardsSvc.listTopics(db),
+  ]);
+  const bookOf = (id: string) => units[id]?.curriculumId ?? LOOSE;
+  const playable = topics.filter((tp) => tp.wordCount > 0);
+  const books = [...curricula.map((c) => ({ id: c.id, name: c.name })), { id: LOOSE, name: '' }]
+    // Only books with something to play.
+    .filter((b) => playable.some((tp) => bookOf(tp.id) === b.id));
+  const asked = topic ? bookOf(topic.id) : new URL(request.url).searchParams.get('book');
+  const book = books.find((b) => b.id === asked)?.id ?? books[0]?.id;
+  if (!book) return redirect('/vocabulary');
 
+  const decks = playable
+    .filter((tp) => bookOf(tp.id) === book)
+    .sort((a, b) => (units[a.id]?.unitNo ?? 0) - (units[b.id]?.unitNo ?? 0));
   const words = await Promise.all(decks.map((d) => flashcardsSvc.listWords(db, d.id)));
   const data = {
-    book: book ?? topic.id,
-    current: topic.id,
-    exit: `/vocabulary/${encodeURIComponent(topic.slug ?? topic.id)}`,
-    decks: decks
-      .map((d, i) => ({
-        id: d.id,
-        no: units[d.id]?.unitNo ?? null,
-        name: d.name,
-        words: climbWords(words[i]),
-      }))
-      .filter((d) => d.words.length > 0 || d.id === topic.id),
+    book,
+    books,
+    current: topic && decks.some((d) => d.id === topic.id) ? topic.id : null,
+    exit: topic ? `/vocabulary/${encodeURIComponent(topic.slug ?? topic.id)}` : '/vocabulary',
+    decks: decks.map((d, i) => ({
+      id: d.id,
+      no: units[d.id]?.unitNo ?? null,
+      name: d.name,
+      words: climbWords(words[i]),
+    })),
   };
   // A function replacer: `$&` in a word must not be read as a replacement pattern.
   return new Response(

@@ -1492,7 +1492,7 @@
           len: 18,
           time: 30,
           off: [],
-          units: [DATA.current],
+          units: [DATA.current ?? DECKS[0].id],
           mute: false,
         };
         let S = null,
@@ -1777,8 +1777,13 @@
           $('setup').innerHTML =
             `<div><h1>Chinh phục kỳ quan</h1><p>Trả lời đúng câu hỏi từ vựng để leo lên đỉnh núi.</p></div>
   ${
+    DATA.books.length > 1
+      ? `<div><h2>Chọn sách</h2><div class="seg units">${DATA.books.map((b) => `<button data-a="book" data-v="${esc(b.id)}" aria-pressed="${b.id === DATA.book}">${esc(b.name || 'Bộ từ khác')}</button>`).join('')}</div></div>`
+      : ''
+  }
+  ${
     DECKS.length > 1
-      ? `<div><h2>Chọn unit, có thể chọn nhiều</h2><div class="seg units">${DECKS.map((d) => `<button data-a="unit" data-v="${esc(d.id)}" title="${esc(d.name)}" aria-label="${esc(deckName(d))}" aria-pressed="${cfg.units.includes(d.id)}">${d.no == null ? esc(d.name) : `Unit ${d.no}`}</button>`).join('')}</div><p class="picked">${DECKS.filter(
+      ? `<div><h2>Chọn unit, có thể chọn nhiều</h2><div class="seg units">${DECKS.map((d) => `<button data-a="unit" data-v="${esc(d.id)}" title="${esc(d.name)}" aria-label="${esc(deckName(d))}" aria-pressed="${cfg.units.includes(d.id)}">${d.no == null ? esc(d.name) : `Unit ${d.no}`}</button>`).join('')}<button data-a="allunits">${cfg.units.length === DECKS.length ? 'Chọn lại' : 'Chọn hết'}</button></div><p class="picked">${DECKS.filter(
           (d) => cfg.units.includes(d.id),
         )
           .map((d) => esc(deckName(d)))
@@ -2340,6 +2345,15 @@
             store();
             setup();
           },
+          allunits: () => {
+            names();
+            cfg.units = cfg.units.length === DECKS.length ? [DECKS[0].id] : DECKS.map((d) => d.id);
+            store();
+            setup();
+          },
+          book: (v) => {
+            if (v !== DATA.book) location.href = '/climb?book=' + encodeURIComponent(v);
+          },
           exit: () => {
             location.href = DATA.exit;
           },
@@ -2586,8 +2600,11 @@
         try {
           o = JSON.parse(localStorage.getItem(KEY));
         } catch {}
-        /* Mở từ bộ từ nào thì chọn sẵn bộ đó; các cài đặt khác giữ như lần trước. */
-        if (o?.cfg) cfg = { ...cfg, ...o.cfg, units: [DATA.current] };
+        /* Mở từ bộ từ nào thì chọn sẵn bộ đó, mở từ trang Từ vựng thì giữ các unit đã chọn lần trước. */
+        if (o?.cfg) {
+          const kept = (o.cfg.units ?? []).filter((id) => DECKS.some((d) => d.id === id));
+          cfg = { ...cfg, ...o.cfg, units: DATA.current || !kept.length ? cfg.units : kept };
+        }
         saved = o?.sig === SIG && o.S?.T ? o.S : null;
         setup();
       }

@@ -1123,7 +1123,7 @@ export const STORIES: TourStory[] = [
       },
       {
         kind: 'check',
-        text: 'Open the deck again and press Battle → Team climb on the big screen. Pick a second unit if the deck belongs to a book, start, and answer one question. The game saves nothing to the school, so there is nothing to clean up.',
+        text: 'On Vocabulary press Team climb, next to Join. Pick the units inside the game, start, and answer one question. The game saves nothing to the school, so there is nothing to clean up.',
       },
     ],
   },

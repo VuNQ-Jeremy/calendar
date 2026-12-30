@@ -142,12 +142,15 @@ function PvpBattleCard({
   navigate,
   ladder,
   ladderMonth,
+  canClimb,
 }: {
   joinCode: string;
   setJoinCode: (v: string) => void;
   navigate: ReturnType<typeof useNavigate>;
   ladder: LadderRow[];
   ladderMonth: string;
+  /** Some deck has words to play. */
+  canClimb: boolean;
 }) {
   const { t } = useLang();
   const join = () => {
@@ -168,6 +171,17 @@ function PvpBattleCard({
         <FBtn variant="primary" disabled={joinCode.length !== 4} onClick={join}>
           {t('pvp_join')}
         </FBtn>
+        {/* A standalone document, not an app screen, so this is a full page load. Units are
+            chosen inside the game. */}
+        {canClimb && (
+          <FBtn
+            variant="soft"
+            iconLeft={<MIcon name="flag" size={18} />}
+            onClick={() => window.location.assign('/climb')}
+          >
+            {t('pvp_mode_climb')}
+          </FBtn>
+        )}
       </div>
       {ladder.length > 0 && (
         <div className="m-stack" style={{ gap: 6 }}>
@@ -401,6 +415,7 @@ export function FlashcardTopicsScreen() {
         navigate={navigate}
         ladder={ladder}
         ladderMonth={ladderMonth}
+        canClimb={topics.some((tp) => tp.wordCount > 0)}
       />
       {!isStaff && <GardenWidget data={garden} />}
       {!isStaff && tuiMu && (tuiMu.bags > 0 || tuiMu.misses > 0) && (

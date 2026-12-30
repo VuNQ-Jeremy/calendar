@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0410 — 2026-12-30
+Team climb has its own button next to Battle and on the Vocabulary page. Books and units are chosen inside the game
+
 ## v0.0409 — 2026-12-30
 Vocabulary decks have a new projector game: Team climb, for 1 to 6 teams, mixing any units of a book. Words for English 9 units 7 to 12 are ready to import
 
