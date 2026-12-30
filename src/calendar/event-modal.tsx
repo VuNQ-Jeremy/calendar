@@ -170,6 +170,8 @@ type PreviewPayload = {
   topics: { id: string; name: string }[];
 };
 
+type PreviewDraft = { focusText?: string; vocabTopicId?: string; homeworkText?: string };
+
 /**
  * "Buổi sau" — what this ONE occurrence will cover, and which vocabulary to revise.
  *
@@ -188,35 +190,50 @@ function PreviewTab({ eventId, date }: { eventId: string; date: string }) {
     `/event-previews?eventId=${encodeURIComponent(eventId)}&date=${encodeURIComponent(date)}`,
   );
   const saveFetcher = useFetcher<{ ok: boolean; preview: SessionPreviewRow }>();
-  const [focusText, setFocusText] = React.useState('');
-  const [vocabTopicId, setVocabTopicId] = React.useState('');
-  const [homeworkText, setHomeworkText] = React.useState('');
+  /**
+   * Only what the teacher has changed, laid over what is stored. Copying the stored row into state
+   * whenever it loaded erased anything typed before the first load finished, or before a refresh
+   * triggered by somebody else's edit.
+   */
+  const [draft, setDraft] = React.useState<PreviewDraft>({});
+  const stored = {
+    focusText: data?.preview?.focusText ?? '',
+    vocabTopicId: data?.preview?.vocabTopicId ?? '',
+    homeworkText: data?.preview?.homeworkText ?? '',
+  };
+  const form = { ...stored, ...draft };
+  const edit = (patch: PreviewDraft) => setDraft((d) => ({ ...d, ...patch }));
 
-  React.useEffect(() => {
-    if (!data) return;
-    setFocusText(data.preview?.focusText ?? '');
-    setVocabTopicId(data.preview?.vocabTopicId ?? '');
-    setHomeworkText(data.preview?.homeworkText ?? '');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data]);
-
+  const sent = React.useRef<PreviewDraft>({});
   React.useEffect(() => {
     if (saveFetcher.data?.ok && saveFetcher.data.preview) {
       cacheSet(prevKey, { preview: saveFetcher.data.preview, topics: data?.topics ?? [] });
       // The save response IS the fresh state, so ignore the server's broadcast of our own write.
       noteLocalMutation('previews');
+      // The homework becomes a square on this occurrence's checklist, which the Check-in/out tab
+      // may already have loaded without it.
+      markStale(`ck:${eventId}:${date}`);
+      // Anything typed since the click is still unsaved, so only what was sent is let go.
+      const was = sent.current;
+      setDraft(
+        (d) =>
+          Object.fromEntries(
+            Object.entries(d).filter(([k, v]) => was[k as keyof PreviewDraft] !== v),
+          ) as PreviewDraft,
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saveFetcher.data]);
 
   const save = () => {
+    sent.current = form;
     const fd = new FormData();
     fd.set('intent', 'save');
     fd.set('eventId', eventId);
     fd.set('date', date);
-    fd.set('focusText', focusText);
-    fd.set('vocabTopicId', vocabTopicId);
-    fd.set('homeworkText', homeworkText);
+    fd.set('focusText', form.focusText);
+    fd.set('vocabTopicId', form.vocabTopicId);
+    fd.set('homeworkText', form.homeworkText);
     saveFetcher.submit(fd, { action: '/event-previews', method: 'post' });
   };
 
@@ -232,8 +249,8 @@ function PreviewTab({ eventId, date }: { eventId: string; date: string }) {
           className="mochi-input"
           rows={5}
           placeholder={t('prev_focus_ph')}
-          value={focusText}
-          onChange={(e) => setFocusText(e.target.value)}
+          value={form.focusText}
+          onChange={(e) => edit({ focusText: e.target.value })}
           style={{ resize: 'vertical', minHeight: 110 }}
         />
       </div>
@@ -243,22 +260,29 @@ function PreviewTab({ eventId, date }: { eventId: string; date: string }) {
           className="mochi-input"
           rows={2}
           placeholder={t('prev_homework_ph')}
-          value={homeworkText}
-          onChange={(e) => setHomeworkText(e.target.value)}
+          value={form.homeworkText}
+          onChange={(e) => edit({ homeworkText: e.target.value })}
           style={{ resize: 'vertical', minHeight: 56 }}
         />
       </div>
       <MSelect
         label={t('prev_vocab_label')}
-        value={vocabTopicId}
-        onChange={setVocabTopicId}
+        value={form.vocabTopicId}
+        onChange={(v) => edit({ vocabTopicId: v })}
         options={topicOpts}
       />
       <p className="m-muted" style={{ fontSize: 'var(--text-sm)', margin: 0 }}>
         {t('prev_tests_auto')}
       </p>
       <div className="m-row" style={{ gap: 10, alignItems: 'center' }}>
-        <CBtn variant="primary" size="sm" onClick={save} disabled={saveFetcher.state !== 'idle'}>
+        {/* Not before the stored row is here: a save sends all three fields, and would blank the ones
+            it has not seen yet. */}
+        <CBtn
+          variant="primary"
+          size="sm"
+          onClick={save}
+          disabled={!data || saveFetcher.state !== 'idle'}
+        >
           {t('save')}
         </CBtn>
         {saveFetcher.data?.ok && saveFetcher.state === 'idle' && (
@@ -965,7 +989,7 @@ export function EventModal({
 
       {tab === 'preview' && showTabs ? (
         <div className="evm-pane-scroll">
-          <PreviewTab eventId={f.id!} date={f.date || ''} />
+          <PreviewTab key={`${f.id}:${f.date}`} eventId={f.id!} date={f.date || ''} />
         </div>
       ) : tab === 'attendance' && showTabs ? (
         <div className="evm-pane-scroll">

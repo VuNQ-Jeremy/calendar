@@ -14,7 +14,7 @@ import {
 import { redirect } from 'react-router';
 import type { LoaderFunctionArgs, ShouldRevalidateFunctionArgs } from 'react-router';
 import { cacheGet, subscribe } from '../../src/lib/cache.js';
-import { cacheKeyForPath } from '../../src/lib/route-cache.js';
+import { cacheKeyForPath, servedOutdated } from '../../src/lib/route-cache.js';
 import { startLive, isLiveLayoutRefreshPending } from '../../src/lib/live.js';
 import { DS } from '../../src/ds/index.js';
 import { MIcon } from '../../src/icons.jsx';
@@ -374,7 +374,7 @@ function useStaleRouteRefresh() {
   const missed = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (!key) return;
-    return subscribe(key, () => {
+    const refresh = () => {
       if (cacheGet(key) === undefined) return;
       const cur = ref.current;
       if (cur.navigation.state === 'idle' && cur.revalidator.state === 'idle') {
@@ -382,7 +382,10 @@ function useStaleRouteRefresh() {
       } else {
         missed.current = key;
       }
-    });
+    };
+    // Newer data may have arrived while this page was still opening, with nobody subscribed.
+    if (servedOutdated(key)) refresh();
+    return subscribe(key, refresh);
   }, [key]);
   const idle = navigation.state === 'idle' && revalidator.state === 'idle';
   React.useEffect(() => {

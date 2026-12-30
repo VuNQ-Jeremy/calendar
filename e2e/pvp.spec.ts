@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { crudGuard, signInStaff, signInStudent, ui } from './crud-helpers';
 
 /**
@@ -11,6 +11,10 @@ import { crudGuard, signInStaff, signInStudent, ui } from './crud-helpers';
  * (`buildQuizQuestions` caps a round at the deck size) that's ~6 x 4s of real waiting, hence the
  * raised test timeout.
  */
+
+/** A name on the monthly ladder. Scoped to its card, since a name can appear elsewhere on the page. */
+const ladderRow = (page: Page, name: string) =>
+  page.locator('.mochi-card', { hasText: 'PvP ladder' }).getByText(name);
 
 test.describe('CRUD: PvP vocab battles', () => {
   crudGuard();
@@ -77,9 +81,9 @@ test.describe('CRUD: PvP vocab battles', () => {
 
     // ---- Play every question: tap any option on both sides, wait out the reveal pause. ----
     for (let i = 0; i < words.length; i++) {
-      await expect(page.locator('.mochi-btn').first()).toBeVisible();
-      await page.locator('.mochi-btn').first().click();
-      await sp.locator('.mochi-btn').first().click();
+      // Inside the options grid: the first button on the screen is Exit, which asks to leave.
+      await page.getByTestId('pvp-options').getByRole('button').first().click();
+      await sp.getByTestId('pvp-options').getByRole('button').first().click();
       // The reveal broadcasts once both have answered; give the 4s alarm time to advance.
       await page.waitForTimeout(4500);
     }
@@ -89,9 +93,10 @@ test.describe('CRUD: PvP vocab battles', () => {
     await expect(sp.getByText('Battle over!')).toBeVisible({ timeout: 15_000 });
     await studentCtx.close();
 
-    // ---- The student's play landed on this month's ladder. ----
-    await page.goto('/vocabulary');
-    await expect(page.getByText('Leo Park')).toBeVisible();
+    // ---- The student's play landed on this month's ladder, without a reload. ----
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.waitForURL(/\/vocabulary$/);
+    await expect(ladderRow(page, 'Leo Park')).toBeVisible();
 
     // ---- Cleanup. ----
     await page.goto('/vocabulary');
@@ -179,7 +184,9 @@ test.describe('CRUD: PvP vocab battles', () => {
       (await half.locator('span').nth(1).textContent())?.trim() ?? '';
 
     const firstWord = await wordShownIn(p1);
-    const wrongOption = Object.values(wordMeaning).find((m) => m !== wordMeaning[firstWord])!;
+    // From the options actually shown: they are a random 4 of the 6 meanings.
+    const shown = await p1.locator('.mochi-btn').allTextContents();
+    const wrongOption = shown.find((o) => o !== wordMeaning[firstWord])!;
     await p1.getByRole('button', { name: wrongOption }).click();
     await expect(p1.getByText('Wrong — wait for the next question…')).toBeVisible();
     // The correct option on THIS side no longer responds until the question advances.
@@ -189,6 +196,7 @@ test.describe('CRUD: PvP vocab battles', () => {
     const p2Word = await wordShownIn(p2);
     await p2.getByRole('button', { name: wordMeaning[p2Word] }).click();
 
+    const recorded = k.posted('/game-rooms');
     // ---- Player 1 now answers every remaining question correctly; player 2 never taps again,
     // so player 1 reaches 5 points alone and wins. ----
     for (let i = 0; i < 6; i++) {
@@ -205,9 +213,14 @@ test.describe('CRUD: PvP vocab battles', () => {
 
     await expect(page.getByText('Leo Park wins!')).toBeVisible({ timeout: 10_000 });
 
-    // ---- Recorded on the ladder (staff-gated faceoff-result posted to /game-rooms). ----
-    await page.goto('/vocabulary');
-    await expect(page.getByText('Leo Park')).toBeVisible();
+    // ---- Recorded on the ladder (staff-gated faceoff-result posted to /game-rooms). Leaving the way
+    // a teacher does, through the app and with no reload: the ladder used to stay on the old
+    // standings until one. ----
+    await recorded;
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.waitForURL(/\/vocabulary\/.+/);
+    await page.locator('.sb a[href="/vocabulary"]').first().click();
+    await expect(ladderRow(page, 'Leo Park')).toBeVisible();
 
     // ---- Cleanup. ----
     await page.goto('/vocabulary');

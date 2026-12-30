@@ -421,8 +421,11 @@ export class GameRoom extends DurableObject<Env> {
     const standings = this.standingsOf(players);
     const done: RoomState = { ...room, phase: 'done' };
     await this.ctx.storage.put('room', done);
-    this.broadcast({ type: 'finish', standings });
+    // Saved BEFORE the podium goes out. "Done" on the podium leads to the ladder, and a host who
+    // pressed it quickly loaded the ladder ahead of the write and was left with last game's table.
+    // persistMatch swallows its own failure, so a bad write still cannot withhold the podium.
     await this.persistMatch(room, standings, players);
+    this.broadcast({ type: 'finish', standings });
     await this.ctx.storage.setAlarm(Date.now() + CLOSE_AFTER_FINISH_MS);
   }
 
@@ -441,7 +444,7 @@ export class GameRoom extends DurableObject<Env> {
       (await this.ctx.storage.get<{ wire: WireQuizQuestion; answer: string }[]>('questions')) ?? [];
     const matchId = crypto.randomUUID();
     try {
-      await db.insert(pvpMatches).values({
+      const match = db.insert(pvpMatches).values({
         id: matchId,
         tenantId: room.tenantId,
         code: room.code,
@@ -449,7 +452,7 @@ export class GameRoom extends DurableObject<Env> {
         mode: room.config.mode,
         playedAt: new Date().toISOString(),
       });
-      await db.insert(pvpMatchPlayers).values(
+      const rows = db.insert(pvpMatchPlayers).values(
         standings.map((s, i) => {
           const player = players[s.id];
           return {
@@ -463,9 +466,11 @@ export class GameRoom extends DurableObject<Env> {
           };
         }),
       );
+      // One batch, so a match is never stored without its players.
+      await db.batch([match, rows]);
     } catch (err) {
-      // The players already have their standings on screen; a persistence failure here must
-      // not un-finish the room for them. Nobody chose to write this row (unlike a feedback
+      // The standings live in the room; a persistence failure here must not keep them from the
+      // players. Nobody chose to write this row (unlike a feedback
       // report), so there is no audit entry to skip either — just log and move on.
       console.error('[game-room] persist match failed', { err: String(err) });
     }

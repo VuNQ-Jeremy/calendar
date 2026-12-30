@@ -1,8 +1,10 @@
-import type { ActionFunctionArgs } from 'react-router';
+import type { ActionFunctionArgs, ClientActionFunctionArgs } from 'react-router';
 import { tenantDbFor } from '../../server/db/index';
 import { cloudflareCtx } from '../../app/load-context';
 import { requireLearner, requireStaff } from '../../server/services/auth';
 import { createRoom, recordFaceoffMatch } from '../../server/services/pvp';
+import { withLiveAction } from '../../server/live';
+import { invalidateAfterMutation } from '../../src/lib/route-cache.js';
 import { FaceoffResultInput, PvpRoomInput } from '../../shared/schemas';
 
 /**
@@ -13,7 +15,7 @@ import { FaceoffResultInput, PvpRoomInput } from '../../shared/schemas';
  *   - 'faceoff-result': records a finished tabletop duel. Staff only — the tablet is the
  *     teacher's session, and anonymous quick-play (no students picked) never posts here at all.
  */
-export async function action({ request, context }: ActionFunctionArgs) {
+async function actionImpl({ request, context }: ActionFunctionArgs) {
   const env = context.get(cloudflareCtx).env;
   const formData = await request.formData();
   const intent = formData.get('intent') as string | null;
@@ -45,4 +47,19 @@ export async function action({ request, context }: ActionFunctionArgs) {
   const parsed = PvpRoomInput.safeParse(raw);
   if (!parsed.success) return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
   return createRoom(db, env, su, parsed.data);
+}
+
+// A recorded duel moves the ladder on /vocabulary; opening a room changes nothing anybody has cached.
+export const action = withLiveAction(
+  (intent) => (intent === 'faceoff-result' ? 'flashcards' : null),
+  actionImpl,
+);
+
+export async function clientAction({ request, serverAction }: ClientActionFunctionArgs) {
+  const intent = (await request.clone().formData()).get('intent');
+  try {
+    return await serverAction();
+  } finally {
+    if (intent === 'faceoff-result') invalidateAfterMutation('flashcards');
+  }
 }

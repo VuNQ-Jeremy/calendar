@@ -8,11 +8,8 @@ import { crudGuard, eventTitleInput, signInStaff, ui } from './crud-helpers';
  * the next /checkin fetch; the kiosk renders it as a distinctly-framed cell; clearing the text
  * deletes the row and its taps together (deleteItem's documented contract).
  *
- * Every `ck:*` cache key here is fetched at most once before being asserted on — editing
- * session_previews is a DIFFERENT live domain ('previews') from checkin's own ('checkin'), so it
- * does not invalidate an already-cached `ck:` payload (see shared/live.ts / route-cache.ts). The
- * "square disappears" half therefore forces a `page.reload()` before reopening, the same pattern
- * crud-garden3.spec.ts uses to observe a just-saved server change.
+ * Saving a preview marks that occurrence's `ck:` checklist stale, so both halves are asserted on a
+ * Check-in/out tab that was ALREADY loaded, with no page reload in between.
  */
 
 test.describe('CRUD: check-in special squares', () => {
@@ -38,6 +35,9 @@ test.describe('CRUD: check-in special squares', () => {
 
     // Author the homework text on the "Next session" tab — the FIRST visit to any `ck:` key for
     // this occurrence happens only after this save, so the Check-in/out tab's later fetch sees it.
+    // Opened first on purpose: a checklist already on screen must pick the homework up as well.
+    await k.dlg.getByRole('tab', { name: 'Check-in/out' }).click();
+    await expect(k.dlg.locator('.ck-section--this')).toBeVisible();
     await k.dlg.getByRole('tab', { name: 'Next session' }).click();
     await k.textIn('Homework (checked at next check-in)').fill('Workbook p.32');
     post = k.posted('/event-previews');
@@ -87,12 +87,6 @@ test.describe('CRUD: check-in special squares', () => {
     await k.dlg.getByRole('button', { name: 'Save', exact: true }).click();
     await post;
 
-    // Force a fresh client-side cache: the 'previews' live domain does not invalidate `ck:*`
-    // keys, so without this the Check-in/out tab and kiosk would keep serving the payload
-    // fetched before the text was cleared.
-    await page.reload();
-    await page.getByRole('tab', { name: 'Agenda' }).click();
-    await page.locator('.aev', { hasText: title }).click();
     await k.dlg.getByRole('tab', { name: 'Check-in/out' }).click();
     await expect(k.dlg.locator('.ck-special-chip[data-kind="homework"]')).toHaveCount(0);
 

@@ -5,6 +5,8 @@ import { MIcon } from '../icons.jsx';
 import { useConfirm } from '../ui.jsx';
 import { useLang } from '../lib/i18n.jsx';
 import { useGameSocket } from '../lib/game-socket.js';
+import { markStale } from '../lib/cache.js';
+import { K } from '../lib/route-cache.js';
 import { playWord } from './audio.js';
 import { myResultFromReveals } from '../../shared/logic/pvp';
 import type { WireQuizQuestion } from '../../shared/logic/pvp';
@@ -89,6 +91,13 @@ export function BattleScreen() {
     fd.set('answers', JSON.stringify(result.answers));
     resultFetcher.submit(fd, { method: 'post', action: `/vocabulary/${view.config.slug}` });
   }, [view, myId, myKind, resultFetcher]);
+
+  // The room itself writes the match, so no action of ours tells the cache that the ladder on
+  // /vocabulary has moved. Without this it kept showing the standings from before the battle.
+  const finished = view.phase === 'finish';
+  React.useEffect(() => {
+    if (finished) markStale(K.flashcards);
+  }, [finished]);
 
   const isProjector = myKind === 'staff';
 
@@ -298,6 +307,7 @@ function OptionsGrid({
 }) {
   return (
     <div
+      data-testid="pvp-options"
       style={{
         display: 'grid',
         gridTemplateColumns: '1fr 1fr',

@@ -110,6 +110,22 @@ export const tuiMuKey = (classId: string, month: string) => `route:tui-mu:${clas
  *   background; when the fresh data lands, cacheSet notifies subscribers and
  *   useStaleRouteRefresh (app/routes/_app.tsx) revalidates the visible route.
  */
+/** What each key's page was last handed, to tell afterwards whether the cache has moved on. */
+const served = new Map<string, unknown>();
+
+/**
+ * True when the cache holds something newer than what the page for `key` was given.
+ *
+ * A background refresh can land BEFORE the page it was started for has mounted: React Router is
+ * still waiting on the page's code or on the layout's loader. The notification then has no
+ * subscriber, and the page opens on the old copy and stays there. useStaleRouteRefresh asks this
+ * once, as it subscribes.
+ */
+export function servedOutdated(key: string): boolean {
+  const now = cacheGet(key);
+  return now !== undefined && served.has(key) && served.get(key) !== now;
+}
+
 export async function swrLoad<T>(key: string, serverLoader: () => Promise<T>): Promise<T> {
   const cached = cacheGet<T>(key);
   if (cached !== undefined) {
@@ -125,6 +141,7 @@ export async function swrLoad<T>(key: string, serverLoader: () => Promise<T>): P
         () => markStaleQuiet(key),
       );
     }
+    served.set(key, cached);
     return cached;
   }
   const data = await serverLoader();
@@ -132,6 +149,7 @@ export async function swrLoad<T>(key: string, serverLoader: () => Promise<T>): P
   // notifying here would cancel its in-flight post-action revalidation of the
   // layout (see cacheSetQuiet in src/lib/cache.ts).
   cacheSetQuiet(key, data);
+  served.set(key, data);
   return data;
 }
 
@@ -267,7 +285,8 @@ const MUTATION_EFFECTS: Record<MutationDomain, { hard: string[]; stale: string[]
   // caches previews; the student schedule screens skip the cache entirely.
   // K.logsNotifications: the focus text a preview carries is quoted verbatim in both the class
   // reminder and the evening preview, so editing it changes what those messages will say.
-  previews: { hard: [], stale: ['prev:', K.logsNotifications] },
+  // 'ck:' because a preview's homework text is mirrored as a square on that session's checklist.
+  previews: { hard: [], stale: ['prev:', 'ck:', K.logsNotifications] },
   // K.garden is a prefix of every 'route:garden:<classId>' and album key, so watering one
   // student, assigning vocabulary or writing an album drops them all. K.flashcards goes with
   // it because the student's own plant is rendered at the top of /vocabulary.
