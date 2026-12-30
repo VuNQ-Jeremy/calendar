@@ -21,57 +21,44 @@ import { DEV_ACCOUNT_EMAIL } from '../../shared/dev-account';
  * book with the deck already picked, and `?book=` switches book from the game's setup screen. Decks
  * outside any book form a group of their own.
  *
- * The page carries only the names and sizes of the decks. Words come from `/climb?words=<deck id>`,
- * one deck per request, when a deck is picked: preparing a whole book in one request used over a
- * second of CPU, and the Workers Free plan allows 10 ms.
+ * The page itself carries only the names of the books. `/climb?units=<book id>` gives the decks of one
+ * book, asked for when that book is opened, and `/climb?words=<deck id>` the words of one deck, asked
+ * for when the deck is picked. Nothing is prepared before it is needed: a whole book in one request
+ * used over a second of CPU, and the Workers Free plan allows 10 ms.
  */
-const LOOSE = 'loose';
-
 export async function loader({ request, context, params }: LoaderFunctionArgs) {
   const env = context.get(cloudflareCtx).env;
   const su = await requireLearner(request, env);
   const db = tenantDbFor(env, su);
 
-  const wanted = new URL(request.url).searchParams.get('words');
+  const query = new URL(request.url).searchParams;
+  const fresh = { headers: { 'Cache-Control': 'private, no-store' } };
+
+  const wanted = query.get('words');
   if (wanted) {
     const deck = await flashcardsSvc.getTopicBySlug(db, wanted);
     if (!deck) throw new Response('Not found', { status: 404 });
-    return Response.json(climbWords(await flashcardsSvc.listWords(db, deck.id)), {
-      headers: { 'Cache-Control': 'private, no-store' },
-    });
+    return Response.json(climbWords(await flashcardsSvc.listWords(db, deck.id)), fresh);
   }
+
+  const opened = query.get('units');
+  if (opened) return Response.json(await curriculaSvc.playableDecks(db, opened), fresh);
 
   const topic = params.slug ? await flashcardsSvc.getTopicBySlug(db, params.slug) : null;
   if (params.slug && !topic) throw new Response('Not found', { status: 404 });
 
-  const [units, curricula, topics] = await Promise.all([
-    curriculaSvc.unitsByTopic(db),
-    curriculaSvc.list(db),
-    flashcardsSvc.listTopics(db),
+  const [books, asked] = await Promise.all([
+    curriculaSvc.playableBooks(db),
+    topic ? curriculaSvc.bookOfDeck(db, topic.id) : query.get('book'),
   ]);
-  const bookOf = (id: string) => units[id]?.curriculumId ?? LOOSE;
-  const playable = topics.filter((tp) => tp.wordCount > 0);
-  const books = [...curricula.map((c) => ({ id: c.id, name: c.name })), { id: LOOSE, name: '' }]
-    // Only books with something to play.
-    .filter((b) => playable.some((tp) => bookOf(tp.id) === b.id));
-  const asked = topic ? bookOf(topic.id) : new URL(request.url).searchParams.get('book');
   const book = books.find((b) => b.id === asked)?.id ?? books[0]?.id;
   if (!book) return redirect('/vocabulary');
 
-  const decks = playable
-    .filter((tp) => bookOf(tp.id) === book)
-    .sort((a, b) => (units[a.id]?.unitNo ?? 0) - (units[b.id]?.unitNo ?? 0));
   const data = {
     book,
     books,
-    current: topic && decks.some((d) => d.id === topic.id) ? topic.id : null,
+    current: topic?.id ?? null,
     exit: topic ? `/vocabulary/${encodeURIComponent(topic.slug ?? topic.id)}` : '/vocabulary',
-    decks: decks.map((d) => ({
-      id: d.id,
-      no: units[d.id]?.unitNo ?? null,
-      name: d.name,
-      count: d.wordCount,
-    })),
   };
   // The app shell's Alt+hover inspector cannot reach a standalone document, so it gets its own copy.
   const html =

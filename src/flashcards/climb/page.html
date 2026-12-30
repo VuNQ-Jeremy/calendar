@@ -1414,13 +1414,15 @@
 
     <script>
       {
-        /* Dữ liệu do app/routes/climb.$slug.tsx chèn vào: tên và số từ của các bộ cùng sách. Từ được tải khi chọn bộ. */
+        /* Dữ liệu do app/routes/climb.$slug.tsx chèn vào: tên các sách. Unit được tải khi mở sách, từ được tải khi chọn unit. */
         const DATA = /*CLIMB_DATA*/ null;
-        const DECKS = DATA.decks;
-        /* Mỗi bộ có sẵn một khoảng chỗ trong WORDS, nên vị trí của từ không phụ thuộc thứ tự tải. Chỗ chưa tải để trống. */
-        let slots = 0;
-        const BASE = DECKS.map((d) => (slots += d.count) - d.count),
-          WORDS = new Array(slots);
+        /* Mỗi sách đã mở giữ riêng unit, từ và lựa chọn của nó, nên yêu cầu về muộn không ghi nhầm sang sách khác.
+           DECKS, WORDS và loads luôn là của sách đang mở. */
+        const shelf = {};
+        let book = null,
+          DECKS = [],
+          WORDS = [],
+          loads = {};
         const deckName = (d) => (d.no == null ? d.name : `Unit ${d.no}: ${d.name}`);
         const $ = (id) => document.getElementById(id),
           esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
@@ -1507,7 +1509,7 @@
           len: 18,
           time: 30,
           off: [],
-          units: [DATA.current ?? DECKS[0].id],
+          units: [],
           mute: false,
         };
         let S = null,
@@ -1520,55 +1522,64 @@
           last = 0;
 
         /* Tải từ của các bộ đang chọn, lần lượt từng bộ để mỗi yêu cầu đều nhẹ cho máy chủ. */
-        const loads = {};
         const loaded = (units) => units.every((u) => loads[u] === 'ok');
         let queue = Promise.resolve();
-        const fetchDeck = async (id) => {
-          const r = await fetch('/climb?words=' + encodeURIComponent(id), {
-            signal: AbortSignal.timeout(15000),
-          });
+        const get = async (url) => {
+          const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
           if (!r.ok || r.redirected) throw new Error('HTTP ' + r.status);
-          const g = DECKS.findIndex((d) => d.id === id);
-          (await r.json())
-            .slice(0, DECKS[g].count)
-            .forEach((x, i) => (WORDS[BASE[g] + i] = { ...x, g }));
+          return r.json();
+        };
+        const twice = (f) => f().catch(() => new Promise((ok) => setTimeout(ok, 1000)).then(f));
+        const fetchDeck = async (b, id) => {
+          const g = b.decks.findIndex((d) => d.id === id);
+          (await get('/climb?words=' + encodeURIComponent(id)))
+            .slice(0, b.decks[g].count)
+            .forEach((x, i) => (b.words[b.base[g] + i] = { ...x, g }));
         };
         const need = (units) => {
+          const b = book,
+            loads = b.loads;
           for (const id of units) {
             if (loads[id] === 'ok' || loads[id] === 'wait') continue;
             loads[id] = 'wait';
             queue = queue.then(async () => {
               if (!cfg.units.includes(id)) return void delete loads[id];
               try {
-                await fetchDeck(id).catch(() =>
-                  new Promise((f) => setTimeout(f, 1000)).then(() => fetchDeck(id)),
-                );
+                await twice(() => fetchDeck(b, id));
                 loads[id] = 'ok';
               } catch {
                 loads[id] = 'bad';
               }
-              if (!S) wordsUi();
+              if (!S && b === book) wordsUi();
             });
           }
           return queue;
         };
 
         /* Lưu và khôi phục. Ván đang chơi trỏ tới từ theo vị trí, nên SIG đổi (sách thêm, bớt từ) hoặc từ trong bộ đổi (ids) thì bỏ ván cũ. */
-        const KEY = 'mochi-climb:' + DATA.book,
-          SIG = DECKS.map((d) => d.id + ':' + d.count).join();
+        const keyOf = (id) => 'mochi-climb:' + id,
+          sigOf = (decks) => decks.map((d) => d.id + ':' + d.count).join();
+        const recall = (id) => {
+          try {
+            return JSON.parse(localStorage.getItem(keyOf(id)));
+          } catch {
+            return null;
+          }
+        };
         const idsOf = (units) =>
           WORDS.filter((x) => units.includes(DECKS[x.g].id))
             .map((x) => x.id)
             .join();
         const store = () => {
+          if (!book.decks) return;
           try {
             localStorage.setItem(
-              KEY,
+              keyOf(book.id),
               JSON.stringify({
                 cfg,
-                sig: SIG,
-                S: S && !S.over ? S : null,
-                ids: S && !S.over ? idsOf(S.units) : '',
+                sig: sigOf(DECKS),
+                S: S ? (S.over ? null : S) : saved,
+                ids: S ? (S.over ? '' : idsOf(S.units)) : savedIds,
               }),
             );
           } catch {}
@@ -1824,6 +1835,11 @@
 
         /* Phần phụ thuộc vào từ đã tải. Vẽ riêng để tải xong không làm mất tên đội đang gõ. */
         const wordsUi = () => {
+          if (!book.decks) {
+            $('wsec').innerHTML = '';
+            $('go').disabled = $('few').hidden = true;
+            return;
+          }
           const ok = loaded(cfg.units),
             on = live().length,
             bad = cfg.units.some((u) => loads[u] === 'bad'),
@@ -1836,24 +1852,33 @@
           $('go').disabled = !ok || on < 4;
           $('few').hidden = !ok || on >= 4;
         };
+        /* Phần phụ thuộc vào unit của sách đang mở. Vẽ riêng cũng vì lý do trên. */
+        const unitsUi = () => {
+          $('usec').innerHTML = !book.decks
+            ? book.bad
+              ? `<h2>Chưa tải được danh sách unit</h2><button data-a="reunits">Tải lại</button>`
+              : `<h2>Đang tải danh sách unit...</h2>`
+            : DECKS.length > 1
+              ? `<h2>Chọn unit, có thể chọn nhiều</h2><div class="seg units">${DECKS.map((d) => `<button data-a="unit" data-v="${esc(d.id)}" title="${esc(d.name)}" aria-label="${esc(deckName(d))}" aria-pressed="${cfg.units.includes(d.id)}">${d.no == null ? esc(d.name) : `Unit ${d.no}`}</button>`).join('')}<button data-a="allunits">${cfg.units.length === DECKS.length ? 'Chọn lại' : 'Chọn hết'}</button></div><p class="picked">${DECKS.filter(
+                  (d) => cfg.units.includes(d.id),
+                )
+                  .map((d) => esc(deckName(d)))
+                  .join(', ')}</p>`
+              : `<p><b>${esc(deckName(DECKS[0]))}</b></p>`;
+          $('resume').hidden = !saved;
+          need(cfg.units.filter((u) => loads[u] !== 'bad'));
+          wordsUi();
+        };
         const setup = () => {
           view('setup');
           $('setup').innerHTML =
             `<div><h1>Chinh phục kỳ quan</h1><p>Trả lời đúng câu hỏi từ vựng để leo lên đỉnh núi.</p></div>
   ${
     DATA.books.length > 1
-      ? `<div><h2>Chọn sách</h2><div class="seg units">${DATA.books.map((b) => `<button data-a="book" data-v="${esc(b.id)}" aria-pressed="${b.id === DATA.book}">${esc(b.name || 'Bộ từ khác')}</button>`).join('')}</div></div>`
+      ? `<div><h2>Chọn sách</h2><div class="seg units">${DATA.books.map((b) => `<button data-a="book" data-v="${esc(b.id)}" aria-pressed="${b.id === book.id}">${esc(b.name || 'Bộ từ khác')}</button>`).join('')}</div></div>`
       : ''
   }
-  ${
-    DECKS.length > 1
-      ? `<div><h2>Chọn unit, có thể chọn nhiều</h2><div class="seg units">${DECKS.map((d) => `<button data-a="unit" data-v="${esc(d.id)}" title="${esc(d.name)}" aria-label="${esc(deckName(d))}" aria-pressed="${cfg.units.includes(d.id)}">${d.no == null ? esc(d.name) : `Unit ${d.no}`}</button>`).join('')}<button data-a="allunits">${cfg.units.length === DECKS.length ? 'Chọn lại' : 'Chọn hết'}</button></div><p class="picked">${DECKS.filter(
-          (d) => cfg.units.includes(d.id),
-        )
-          .map((d) => esc(deckName(d)))
-          .join(', ')}</p></div>`
-      : `<p><b>${esc(deckName(DECKS[0]))}</b></p>`
-  }
+  <div id="usec" aria-live="polite"></div>
   <div><h2>Số đội</h2>${seg(
     'n',
     [
@@ -1897,9 +1922,8 @@
     cfg.time,
   )}</div>
   <div id="wsec" aria-live="polite"></div>
-  <div class="act"><button class="go" id="go" data-a="start" disabled>Bắt đầu</button>${saved ? `<button data-a="resume">Chơi tiếp ván trước</button>` : ''}<button data-a="rules">Luật chơi</button><button data-a="full">Toàn màn hình</button><button data-a="exit">Về bộ từ vựng</button></div><p id="few" hidden>Cần chọn ít nhất 4 từ.</p>`;
-          need(cfg.units.filter((u) => loads[u] !== 'bad'));
-          wordsUi();
+  <div class="act"><button class="go" id="go" data-a="start" disabled>Bắt đầu</button><button id="resume" data-a="resume" hidden>Chơi tiếp ván trước</button><button data-a="rules">Luật chơi</button><button data-a="full">Toàn màn hình</button><button data-a="exit">Về bộ từ vựng</button></div><p id="few" hidden>Cần chọn ít nhất 4 từ.</p>`;
+          unitsUi();
           drawStops(cfg.len, plan());
           const f = [0.1, 0.28, 0.4, 0.5, 0.7, 0.9];
           drawToks(
@@ -2415,8 +2439,12 @@
             setup();
           },
           book: (v) => {
-            if (v !== DATA.book) location.href = '/climb?book=' + encodeURIComponent(v);
+            if (v === book.id) return;
+            names();
+            history.replaceState(null, '', '/climb?book=' + encodeURIComponent(v));
+            openBook(v);
           },
+          reunits: () => openBook(book.id),
           exit: () => {
             location.href = DATA.exit;
           },
@@ -2671,18 +2699,62 @@
             A.ask(k);
         });
 
-        let o = null;
-        try {
-          o = JSON.parse(localStorage.getItem(KEY));
-        } catch {}
-        /* Mở từ bộ từ nào thì chọn sẵn bộ đó, mở từ trang Từ vựng thì giữ các unit đã chọn lần trước. */
-        if (o?.cfg) {
-          const kept = (o.cfg.units ?? []).filter((id) => DECKS.some((d) => d.id === id));
-          cfg = { ...cfg, ...o.cfg, units: DATA.current || !kept.length ? cfg.units : kept };
-        }
-        saved = o?.sig === SIG && o.S?.T ? o.S : null;
-        savedIds = o?.ids ?? '';
-        setup();
+        /* Mở một sách. Số đội, tên đội và cài đặt giữ nguyên, còn unit, từ đã bỏ và ván dở là của riêng từng sách. */
+        const show = (b) => {
+          book = b;
+          DECKS = b.decks ?? [];
+          WORDS = b.words;
+          loads = b.loads;
+          cfg.units = b.units;
+          cfg.off = b.off;
+          saved = b.saved;
+          savedIds = b.savedIds;
+          store();
+        };
+        const openBook = async (id) => {
+          if (book) Object.assign(book, { units: cfg.units, off: cfg.off, saved, savedIds });
+          const b = (shelf[id] ??= {
+            id,
+            decks: null,
+            words: [],
+            loads: {},
+            units: [],
+            off: [],
+            saved: null,
+            savedIds: '',
+          });
+          b.bad = false;
+          show(b);
+          setup();
+          if (b.decks || b.wait) return;
+          b.wait = true;
+          try {
+            const decks = await twice(() => get('/climb?units=' + encodeURIComponent(id)));
+            if (!decks.length) throw new Error('No units');
+            /* Mỗi unit có sẵn một khoảng chỗ trong words, nên vị trí của từ không phụ thuộc thứ tự tải. Chỗ chưa tải để trống. */
+            let slots = 0;
+            b.base = decks.map((d) => (slots += d.count) - d.count);
+            b.words = new Array(slots);
+            b.decks = decks;
+            /* Mở từ bộ từ nào thì chọn sẵn bộ đó, mở từ trang Từ vựng thì giữ các unit đã chọn lần trước. */
+            const o = recall(id),
+              has = (u) => decks.some((d) => d.id === u),
+              kept = (o?.cfg?.units ?? []).filter(has);
+            b.units = has(DATA.current) ? [DATA.current] : kept.length ? kept : [decks[0].id];
+            b.off = o?.cfg?.off ?? [];
+            b.saved = o?.sig === sigOf(decks) && o.S?.T ? o.S : null;
+            b.savedIds = o?.ids ?? '';
+          } catch {
+            b.bad = true;
+          }
+          b.wait = false;
+          if (b !== book) return;
+          show(b);
+          if (!S) unitsUi();
+        };
+
+        cfg = { ...cfg, ...recall(DATA.book)?.cfg, units: [], off: [] };
+        openBook(DATA.book);
       }
     </script>
   </body>

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, isNull, sql, type SQL } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import {
   curriculumUnits,
@@ -570,4 +570,79 @@ export async function unitsByTopic(
     .innerJoin(curriculumUnits, eq(curriculumUnits.id, flashcardTopics.unitId))
     .where(db.pool(flashcardTopics));
   return Object.fromEntries(rows.map(({ id, ...u }) => [id, u]));
+}
+
+/** Stands for "decks filed under no unit" wherever a book id is expected. */
+export const LOOSE_BOOK = 'loose';
+
+/**
+ * The books that have at least one deck with words, in menu order, `LOOSE_BOOK` last with no name.
+ *
+ * Team climb opens on this. It asks only whether a deck has a word, so the cost follows the number
+ * of decks and not the number of words.
+ */
+export async function playableBooks(db: TenantDb): Promise<{ id: string; name: string }[]> {
+  const [used, books] = await Promise.all([
+    db.raw
+      .selectDistinct({ curriculumId: curriculumUnits.curriculumId })
+      .from(flashcardTopics)
+      .leftJoin(curriculumUnits, eq(curriculumUnits.id, flashcardTopics.unitId))
+      .where(
+        db.pool(
+          flashcardTopics,
+          exists(
+            db.raw
+              .select({ one: sql`1` })
+              .from(flashcardWords)
+              .where(eq(flashcardWords.topicId, flashcardTopics.id)),
+          ),
+        ),
+      ),
+    db.raw
+      .select({ id: vocabCurricula.id, name: vocabCurricula.name })
+      .from(vocabCurricula)
+      .where(db.pool(vocabCurricula))
+      .orderBy(asc(vocabCurricula.sortOrder), asc(vocabCurricula.name)),
+  ]);
+  const ids = new Set(used.map((u) => u.curriculumId ?? LOOSE_BOOK));
+  return [...books, { id: LOOSE_BOOK, name: '' }].filter((b) => ids.has(b.id));
+}
+
+/** The decks of one book that have words, in unit order. Reads no other book. */
+export async function playableDecks(
+  db: TenantDb,
+  bookId: string,
+): Promise<{ id: string; no: number | null; name: string; count: number }[]> {
+  const rows = await db.raw
+    .select({
+      id: flashcardTopics.id,
+      no: curriculumUnits.unitNo,
+      name: flashcardTopics.name,
+      count: sql<number>`count(${flashcardWords.id})`,
+    })
+    .from(flashcardTopics)
+    .leftJoin(curriculumUnits, eq(curriculumUnits.id, flashcardTopics.unitId))
+    .innerJoin(flashcardWords, eq(flashcardWords.topicId, flashcardTopics.id))
+    .where(
+      db.pool(
+        flashcardTopics,
+        bookId === LOOSE_BOOK
+          ? isNull(curriculumUnits.id)
+          : eq(curriculumUnits.curriculumId, bookId),
+      ),
+    )
+    .groupBy(flashcardTopics.id)
+    .orderBy(asc(curriculumUnits.unitNo), desc(flashcardTopics.createdAt));
+  return rows.map((r) => ({ ...r, count: Number(r.count) }));
+}
+
+/** The book a deck belongs to. */
+export async function bookOfDeck(db: TenantDb, topicId: string): Promise<string> {
+  const rows = await db.raw
+    .select({ curriculumId: curriculumUnits.curriculumId })
+    .from(flashcardTopics)
+    .innerJoin(curriculumUnits, eq(curriculumUnits.id, flashcardTopics.unitId))
+    .where(db.pool(flashcardTopics, eq(flashcardTopics.id, topicId)))
+    .limit(1);
+  return rows[0]?.curriculumId ?? LOOSE_BOOK;
 }

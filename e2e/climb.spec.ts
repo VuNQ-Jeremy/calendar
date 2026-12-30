@@ -33,10 +33,13 @@ test.describe('Team climb', () => {
       await post;
     }
 
-    // The menu carries deck names only; picking a deck fetches that deck's words.
+    // The page carries book names only: the book's units come next, then the picked deck's words.
+    const units = page.waitForResponse((r) => r.url().includes('/climb?units='));
     const fetched = page.waitForResponse((r) => r.url().includes('/climb?words='));
     await page.getByRole('button', { name: 'Team climb' }).click();
     await page.waitForURL(/\/climb\/.+/);
+    const decks = (await (await units).json()) as { name: string; count: number }[];
+    expect(decks.find((d) => d.name === topic)?.count).toBe(words.length);
     const deckWords = (await (await fetched).json()) as { w: string }[];
     expect(deckWords.map((x) => x.w).sort()).toEqual([...words].sort());
 

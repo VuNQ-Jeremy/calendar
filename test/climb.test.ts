@@ -81,8 +81,14 @@ describe('the page', () => {
   });
 
   it('fetches words per deck instead of carrying them', () => {
-    expect(page).toContain("fetch('/climb?words='");
+    expect(page).toContain("'/climb?words='");
     expect(page).not.toContain('d.words');
+  });
+
+  it('fetches units per book, and switches book without leaving the page', () => {
+    expect(page).toContain("'/climb?units='");
+    expect(page).not.toContain('DATA.decks');
+    expect(page).not.toContain("location.href = '/climb");
   });
 
   it('cannot be broken out of by a word', () => {
