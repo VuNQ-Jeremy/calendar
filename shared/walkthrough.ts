@@ -1106,7 +1106,7 @@ export const STORIES: TourStory[] = [
     // start from a deck, and the code box to join one sits on Vocabulary.
     route: '/vocabulary',
     account: 'student',
-    specs: ['pvp.spec.ts'],
+    specs: ['pvp.spec.ts', 'climb.spec.ts'],
     steps: [
       { kind: 'goto', text: 'Open Vocabulary', route: '/vocabulary' },
       {
@@ -1120,6 +1120,10 @@ export const STORIES: TourStory[] = [
       {
         kind: 'check',
         text: 'Play through to a result. The room and its result rows belong to the test student and have no delete affordance, so there is nothing to clean up.',
+      },
+      {
+        kind: 'check',
+        text: 'Open the deck again and press Battle → Team climb on the big screen. Pick a second unit if the deck belongs to a book, start, and answer one question. The game saves nothing to the school, so there is nothing to clean up.',
       },
     ],
   },

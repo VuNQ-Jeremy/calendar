@@ -95,3 +95,29 @@ as `vi_issue_duplicate` so it is visible on the review screen rather than silent
 The `topics` column is emitted **empty**. Tags are semantic judgements
 (`shared/logic/vocab-topics.ts` holds the catalog of 24), and the extractor does not invent them —
 a wrong tag is worse than no tag. Fill them in by hand, or in the app after import.
+
+## `en9-global-success-term2.csv`
+
+_Tiếng Anh 9 — Global Success_, term 2. 204 words:
+
+| Unit | Title | Words |
+| ---- | ----- | ----- |
+| 7 | Natural wonders of the world | 90 |
+| 8 | Tourism | 24 |
+| 9 | World Englishes | 25 |
+| 10 | Planet Earth | 22 |
+| 11 | Electronic devices | 21 |
+| 12 | Career choices | 22 |
+
+**Source.** Unit 7 is the word bank of the teacher's own "Chinh phục kỳ quan" game. Units 8 to 12 take
+their headwords and meanings from the textbook glossary as listed on vietjack.com; the English
+definitions and the example sentences were written for this file. There is no script to regenerate it:
+edit the rows by hand. One meaning was corrected on the way in: the listing glosses `pesticide` as
+_thuốc diệt cỏ_ (weedkiller), here it is _thuốc trừ sâu_.
+
+Every row has a definition and a sentence containing the headword itself, so all three levels of the
+team climb game (`shared/logic/climb.ts`) can ask it. Words of unit 7 with two parts of speech
+(`heritage`, `support`, `rank`, `charm`, …) appear once, because the importer keeps one copy per unit.
+
+**Not seeded yet.** Import it into the existing book, so units 1 to 12 sit together, either in the app
+(Vocabulary → the book → import) or with the driver above and `--curriculum-id`.

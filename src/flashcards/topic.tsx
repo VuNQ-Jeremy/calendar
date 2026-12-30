@@ -467,7 +467,7 @@ function GameOverlay({
  * The Battle launcher (F33/F34): pick a room battle (join-by-code, up to 40 players) or a
  * tabletop face-off (same device, no networking). Room creation posts to /game-rooms and
  * navigates to the resulting code's screen; face-off just navigates — it builds its own
- * questions client-side.
+ * questions client-side. Team climb is the projector game for 1 to 6 teams.
  */
 function BattleModal({ slug, onClose }: { slug: string; onClose: () => void }) {
   const { t } = useLang();
@@ -499,6 +499,14 @@ function BattleModal({ slug, onClose }: { slug: string; onClose: () => void }) {
           </FBtn>
           <FBtn variant="soft" block={true} onClick={() => navigate(`/faceoff/${slug}`)}>
             {t('pvp_mode_faceoff')}
+          </FBtn>
+          {/* A standalone document, not an app screen, so this is a full page load. */}
+          <FBtn
+            variant="soft"
+            block={true}
+            onClick={() => window.location.assign(`/climb/${encodeURIComponent(slug)}`)}
+          >
+            {t('pvp_mode_climb')}
           </FBtn>
         </div>
       ) : (

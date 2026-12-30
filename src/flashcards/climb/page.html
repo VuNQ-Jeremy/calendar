@@ -1,0 +1,2596 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Chinh phục kỳ quan</title>
+    <meta name="robots" content="noindex" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&family=Noto+Sans:wght@500&family=Paytone+One&display=swap"
+    />
+    <style>
+      :root {
+        --ink: #0b2b38;
+        --deep: #0d4a5c;
+        --sea: #0a6d8f;
+        --leaf: #1d7a46;
+        --fire: #b5322a;
+        --coral: #ff5a4e;
+        --sun: #ffd23f;
+        --paper: #fff;
+        --soft: #e8f4f3;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        color-scheme: light;
+        background: var(--sea);
+        color: var(--ink);
+        font:
+          500 17px/1.5 Lexend,
+          'Segoe UI',
+          sans-serif;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        overflow: hidden;
+      }
+      h1,
+      h2,
+      h3,
+      .big {
+        font-family: 'Paytone One', Lexend, sans-serif;
+        font-weight: 400;
+        line-height: 1.1;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        border: 0;
+        border-radius: 12px;
+        min-height: 44px;
+        padding: 8px 16px;
+        background: var(--soft);
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button:hover {
+        filter: brightness(0.95);
+      }
+      button:focus-visible,
+      input:focus-visible,
+      summary:focus-visible {
+        outline: 4px solid var(--sun);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .go {
+        background: var(--coral);
+        color: #2b0703;
+        font-weight: 700;
+      }
+      .spr {
+        width: 44px;
+        height: 44px;
+        flex: none;
+        display: block;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body data-v="setup">
+    <style>
+      body:not([data-v='setup']) #top {
+        grid-row: 1;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 12px;
+        background: var(--deep);
+        position: relative;
+        z-index: 3;
+      }
+      #chips {
+        display: flex;
+        flex: 1;
+        gap: 8px;
+        overflow-x: auto;
+      }
+      .chip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 1 1 0;
+        min-width: 112px;
+        max-width: 320px;
+        padding: 4px 10px 4px 6px;
+        border-radius: 14px;
+        background: #0a3a49;
+        color: #fff;
+        line-height: 1.2;
+      }
+      .chip.on {
+        background: #fff;
+        color: var(--ink);
+      }
+      .chip b {
+        display: block;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .chip small {
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .chip span.t {
+        flex: 1;
+      }
+      .chip button {
+        min-height: 36px;
+        width: 36px;
+        padding: 0;
+        border-radius: 10px;
+        font-size: 20px;
+        color: var(--ink);
+        background: var(--sun);
+      }
+      #menu {
+        position: relative;
+        flex: none;
+      }
+      #menu summary {
+        list-style: none;
+        cursor: pointer;
+        min-height: 44px;
+        padding: 9px 16px;
+        border-radius: 12px;
+        background: #fff;
+        font-weight: 600;
+      }
+      #menu summary::-webkit-details-marker {
+        display: none;
+      }
+      #menu div {
+        position: absolute;
+        right: 0;
+        top: 52px;
+        width: 250px;
+        padding: 8px;
+        border-radius: 16px;
+        background: #fff;
+        display: grid;
+        gap: 6px;
+        box-shadow: 0 12px 0 #0005;
+      }
+      #menu div button {
+        text-align: left;
+      }
+      #map {
+        grid-row: 2;
+        position: relative;
+        overflow: hidden;
+        background: #1690a3;
+      }
+      #map > svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      #stops text {
+        font:
+          600 24px Lexend,
+          sans-serif;
+        fill: #fff;
+        text-anchor: middle;
+      }
+      .cloud {
+        animation: drift 60s linear infinite alternate;
+      }
+      @keyframes drift {
+        to {
+          transform: translateX(160px);
+        }
+      }
+      .tok .bob {
+        animation: bob 1.1s ease-in-out infinite alternate;
+      }
+      .tok:not(.on) .bob {
+        animation: none;
+      }
+      @keyframes bob {
+        to {
+          transform: translateY(-12px);
+        }
+      }
+      body[data-v='setup'] {
+        grid-template-rows: minmax(0, 1fr);
+      }
+      body[data-v='setup'] #map {
+        grid-row: 1;
+      }
+    </style>
+
+    <header id="top" hidden>
+      <div id="chips"></div>
+      <details id="menu">
+        <summary>Menu</summary>
+        <div>
+          <button data-a="undo" id="bundo">Hoàn tác lượt vừa rồi</button>
+          <button data-a="edit" id="bedit">Sửa số bước</button>
+          <button data-a="words">Danh sách từ</button>
+          <button data-a="rules">Luật chơi</button>
+          <button data-a="snd" id="bsnd">Tắt âm thanh</button>
+          <button data-a="full">Toàn màn hình</button>
+          <button data-a="stop">Kết thúc ván</button>
+          <button data-a="exit">Về bộ từ vựng</button>
+        </div>
+      </details>
+    </header>
+
+    <main id="map">
+      <svg
+        id="sv"
+        viewBox="0 0 1600 820"
+        preserveAspectRatio="xMaxYMid slice"
+        role="img"
+        aria-label="Đường leo từ bãi biển, qua sa mạc và rừng mưa, lên đỉnh núi tuyết"
+      >
+        <defs>
+          <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="-260" x2="0" y2="430">
+            <stop stop-color="#0f7f99" />
+            <stop offset=".62" stop-color="#7ccfcf" />
+            <stop offset="1" stop-color="#ffe0b0" />
+          </linearGradient>
+          <linearGradient id="seaG" gradientUnits="userSpaceOnUse" x1="0" y1="710" x2="0" y2="1000">
+            <stop stop-color="#19a9b8" />
+            <stop offset="1" stop-color="#0a6d8f" />
+          </linearGradient>
+          <linearGradient id="fall" x1="0" y1="0" x2="0" y2="1">
+            <stop stop-color="#eafcff" />
+            <stop offset="1" stop-color="#8fdcea" />
+          </linearGradient>
+          <linearGradient id="rock" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="470">
+            <stop stop-color="#6f8db8" />
+            <stop offset="1" stop-color="#4d6b93" />
+          </linearGradient>
+
+          <symbol id="tree" viewBox="0 0 100 130">
+            <path d="M46 70h9l4 60H42z" fill="#5b3a26" />
+            <ellipse cx="50" cy="48" rx="46" ry="42" fill="#17653b" />
+            <path d="M8 40C12 10 44-2 66 10 40 12 26 36 32 66 16 64 6 54 8 40Z" fill="#2f9a5b" />
+          </symbol>
+          <symbol id="palm" viewBox="0 0 100 130">
+            <path d="M47 40c-2 30-6 60-12 90h14c2-30 4-60 6-90z" fill="#8a5a33" />
+            <path
+              d="M50 42C30 20 12 24 2 40c18-6 32-4 48 2ZM50 42C40 14 24 4 8 8c16 8 28 18 42 34ZM50 42C52 14 66 2 84 4 70 14 60 26 50 42ZM50 42C68 22 88 26 98 42 80 36 66 36 50 42ZM50 42c20-4 34 8 38 26-10-14-22-22-38-26ZM50 42c-20-2-32 10-34 28 8-14 20-24 34-28Z"
+              fill="#2c9a5a"
+            />
+          </symbol>
+          <symbol id="cact" viewBox="0 0 60 100">
+            <path
+              d="M24 100V16a8 8 0 0 1 16 0v84zM24 62H12a8 8 0 0 1-8-8V38a5 5 0 0 1 10 0v12h10zM40 52h8V32a5 5 0 0 1 10 0v22a9 9 0 0 1-9 9h-9z"
+              fill="#3b8f57"
+            />
+            <path d="M34 14v86h6V16a8 8 0 0 0-6-2Z" fill="#256a3e" />
+          </symbol>
+          <symbol id="fan" viewBox="0 0 100 100">
+            <path
+              d="M50 100V58M50 74 22 34M50 66 80 28M50 60V14M36 54 12 52M64 48 88 54M34 50 34 20M66 44 62 14"
+              stroke="#ff7f92"
+              stroke-width="10"
+              stroke-linecap="round"
+              fill="none"
+            />
+          </symbol>
+          <symbol id="fish" viewBox="0 0 60 36">
+            <path d="M2 18C12 2 34 2 44 18 34 34 12 34 2 18ZM42 18 58 6v24z" fill="#ffd23f" />
+            <circle cx="14" cy="15" r="3" fill="#0b2b38" />
+          </symbol>
+
+          <symbol id="i-boat" viewBox="0 0 60 60">
+            <path d="M10 40h40l-7 12H17z" fill="#b5322a" />
+            <path d="M28 6v30H12z" fill="#0b2b38" />
+            <path d="M33 12v24h15z" fill="#0d6a80" />
+          </symbol>
+          <symbol id="i-camel" viewBox="0 0 60 60">
+            <path
+              d="M6 14h9l3 14c4-12 12-12 15 0 4-10 12-9 15 2 2 6 3 9 3 14v10h-5V42H24v12h-5V40c-5-2-7-5-8-10l-1-8H6z"
+              fill="#8a4b12"
+            />
+          </symbol>
+          <symbol id="i-talk" viewBox="0 0 60 60">
+            <path
+              d="M8 10h44a5 5 0 0 1 5 5v22a5 5 0 0 1-5 5H30L17 54V42H8a5 5 0 0 1-5-5V15a5 5 0 0 1 5-5Z"
+              fill="#0b2b38"
+            />
+            <path d="M14 22h32M14 31h20" stroke="#ffd23f" stroke-width="5" stroke-linecap="round" />
+          </symbol>
+          <symbol id="i-storm" viewBox="0 0 60 60">
+            <path
+              d="M30 5v50M8 17l44 26M52 17 8 43M22 9l8 8 8-8M22 51l8-8 8 8"
+              stroke="#0a5f86"
+              stroke-width="5"
+              stroke-linecap="round"
+              fill="none"
+            />
+          </symbol>
+
+          <symbol id="i-plus" viewBox="0 0 60 60">
+            <path
+              d="M30 10v40M10 30h40"
+              stroke="#0b2b38"
+              stroke-width="12"
+              stroke-linecap="round"
+            />
+          </symbol>
+          <symbol id="i-minus" viewBox="0 0 60 60">
+            <path d="M10 30h40" stroke="#0b2b38" stroke-width="12" stroke-linecap="round" />
+          </symbol>
+          <symbol id="i-swap" viewBox="0 0 60 60">
+            <path
+              d="M8 21h38M36 9l13 12-13 12M52 41H14M24 29 11 41l13 12"
+              stroke="#fff"
+              stroke-width="7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            />
+          </symbol>
+          <symbol id="i-take" viewBox="0 0 60 60">
+            <path d="M10 8h13v24a7 7 0 0 0 14 0V8h13v24a20 20 0 0 1-40 0z" fill="#fff" />
+            <path d="M10 8h13v10H10zM37 8h13v10H37z" fill="#ffd23f" />
+          </symbol>
+          <symbol id="i-again" viewBox="0 0 60 60">
+            <path
+              d="M49 31a19 19 0 1 1-6-14"
+              stroke="#0b2b38"
+              stroke-width="8"
+              stroke-linecap="round"
+              fill="none"
+            />
+            <path d="M50 4v20H30z" fill="#0b2b38" />
+          </symbol>
+          <symbol id="i-dbl" viewBox="0 0 60 60">
+            <text
+              x="30"
+              y="42"
+              text-anchor="middle"
+              style="
+                font:
+                  400 34px 'Paytone One',
+                  Lexend,
+                  sans-serif;
+                fill: #0b2b38;
+              "
+            >
+              x2
+            </text>
+          </symbol>
+          <symbol id="i-skip" viewBox="0 0 60 60">
+            <path
+              d="M20 12v36M40 12v36"
+              stroke="#0b2b38"
+              stroke-width="12"
+              stroke-linecap="round"
+            />
+          </symbol>
+          <symbol id="i-heart" viewBox="0 0 60 60">
+            <path
+              d="M30 52C8 36 4 26 6 18 9 7 24 6 30 17 36 6 51 7 54 18c2 8-2 18-24 34Z"
+              fill="#c2352b"
+            />
+          </symbol>
+
+          <symbol id="s-crab" viewBox="0 0 100 100">
+            <g stroke="#c2352b" stroke-width="6" stroke-linecap="round" fill="none">
+              <path d="M28 78 12 92M36 84 26 97M72 78l16 14M64 84l10 13M26 62 16 46M74 62l10-16" />
+            </g>
+            <path
+              d="M16 50A15 15 0 1 1 26 26L16 36ZM84 50A15 15 0 1 0 74 26l10 10Z"
+              fill="#ff5a4e"
+            />
+            <ellipse cx="50" cy="68" rx="32" ry="21" fill="#ff5a4e" />
+            <path d="M20 72c6 22 54 22 60 0-14 10-46 10-60 0Z" fill="#d93f34" />
+            <path d="M41 50V36M59 50V36" stroke="#c2352b" stroke-width="5" />
+            <circle cx="41" cy="33" r="8" fill="#fff" />
+            <circle cx="59" cy="33" r="8" fill="#fff" />
+            <circle cx="42" cy="34" r="4" fill="#0b2b38" />
+            <circle cx="58" cy="34" r="4" fill="#0b2b38" />
+            <path
+              d="M41 66q9 8 18 0"
+              stroke="#7d160f"
+              stroke-width="4"
+              fill="none"
+              stroke-linecap="round"
+            />
+          </symbol>
+          <symbol id="s-whale" viewBox="0 0 100 100">
+            <path
+              d="M34 34c-2-10-12-12-16-6M34 34c2-10 12-12 16-6"
+              stroke="#bfe9ff"
+              stroke-width="5"
+              fill="none"
+              stroke-linecap="round"
+            />
+            <path
+              d="M4 66c0-20 18-30 36-28 22 2 28 20 40 18-4-10-2-18 4-24 4 4 6 8 8 12 3-2 6-3 8-2 0 24-12 52-46 52C22 94 4 86 4 66Z"
+              fill="#2f86f0"
+            />
+            <path d="M5 72c12 6 34 8 50 2-4 14-20 20-30 17C13 88 6 80 5 72Z" fill="#cfe9ff" />
+            <circle cx="26" cy="60" r="5" fill="#fff" />
+            <circle cx="25" cy="61" r="3" fill="#0b2b38" />
+          </symbol>
+          <symbol id="s-turtle" viewBox="0 0 100 100">
+            <path d="M20 78h14v18H22zM60 78h14v18H62z" fill="#1f7f3a" />
+            <path d="M70 58c2-16 26-18 27 0 0 12-14 16-24 14z" fill="#46bf66" />
+            <circle cx="88" cy="54" r="4" fill="#0b2b38" />
+            <path d="M6 82C6 48 24 32 42 32s36 16 36 50z" fill="#2ba84a" />
+            <path d="M42 32c18 0 36 16 36 50H58c2-20-4-40-16-50Z" fill="#1f8a3c" />
+            <path d="M30 46h22l6 14-8 14H30l-8-14z" fill="#a9e05f" />
+            <path d="M4 80h76v7H4z" fill="#a9e05f" />
+          </symbol>
+          <symbol id="s-camel" viewBox="0 0 100 100">
+            <path d="M22 66h9v31h-9zM36 66h8v31h-8zM60 66h8v31h-8zM74 66h9v31h-9z" fill="#c67f10" />
+            <path
+              d="M16 62c0-10 8-12 12-22 4-10 14-10 17 2l5 8 4-8c4-12 14-10 17 0 2 8 14 10 14 26 0 8-6 10-14 10H30c-8 0-14-6-14-16Z"
+              fill="#f2a71b"
+            />
+            <path d="M18 66 4 28C0 14 12 8 20 14c4 3 4 10-2 12l-4 1 14 30z" fill="#f2a71b" />
+            <path d="M16 68c10 8 56 8 68 0-1 8-6 10-13 10H30c-7 0-12-4-14-10Z" fill="#d98d12" />
+            <circle cx="11" cy="18" r="3" fill="#0b2b38" />
+            <path d="M42 40h14l4 24H38z" fill="#b5322a" />
+          </symbol>
+          <symbol id="s-octo" viewBox="0 0 100 100">
+            <path
+              d="M18 60C2 66 2 90 14 94c8 2 8-10 4-14M32 66c-6 10-10 28 0 31 8 1 6-14 8-24M60 72c2 12 0 26 8 25 10-3 6-22 0-32M82 60c16 6 16 30 4 34-8 2-8-10-4-14"
+              fill="#6f42c4"
+            />
+            <path
+              d="M12 48C12 20 30 6 50 6s38 14 38 42c0 18-14 34-38 34S12 66 12 48Z"
+              fill="#8a5be0"
+            />
+            <path d="M50 6c20 0 38 14 38 42 0 18-14 34-38 34 18-10 26-50 0-76Z" fill="#7647cd" />
+            <circle cx="37" cy="48" r="10" fill="#fff" />
+            <circle cx="63" cy="48" r="10" fill="#fff" />
+            <circle cx="39" cy="50" r="5" fill="#0b2b38" />
+            <circle cx="61" cy="50" r="5" fill="#0b2b38" />
+            <path
+              d="M42 66q8 7 16 0"
+              stroke="#2d1263"
+              stroke-width="4"
+              fill="none"
+              stroke-linecap="round"
+            />
+          </symbol>
+          <symbol id="s-flam" viewBox="0 0 100 100">
+            <path
+              d="M52 70v27M62 70v14l-10 6"
+              stroke="#d6457f"
+              stroke-width="5"
+              fill="none"
+              stroke-linecap="round"
+            />
+            <path d="M28 60c6-20 40-20 66-8-6 22-26 26-42 24-14-2-26-6-24-16Z" fill="#ff7fb2" />
+            <path d="M50 56c14-6 30-6 44-4-4 14-16 18-28 18-10 0-16-6-16-14Z" fill="#ef5b96" />
+            <path
+              d="M34 62C16 56 44 38 32 22 26 14 16 18 15 26"
+              stroke="#ff7fb2"
+              stroke-width="11"
+              fill="none"
+              stroke-linecap="round"
+            />
+            <circle cx="22" cy="20" r="10" fill="#ff7fb2" />
+            <path d="M13 20C4 22 2 32 8 38c2-6 6-8 10-10z" fill="#0b2b38" />
+            <circle cx="21" cy="18" r="3" fill="#0b2b38" />
+          </symbol>
+        </defs>
+
+        <rect x="-1400" y="-1600" width="4400" height="2100" fill="url(#sky)" />
+        <circle cx="1330" cy="170" r="118" fill="#fff3c9" />
+        <g fill="#fff" opacity=".9" class="cloud">
+          <path
+            d="M180 120h210a34 34 0 0 0-6-66 60 60 0 0 0-112-12 44 44 0 0 0-66 26 28 28 0 0 0-26 52ZM720 74h140a24 24 0 0 0-2-46 42 42 0 0 0-78-8 32 32 0 0 0-46 18 20 20 0 0 0-14 36ZM1480 60h150a26 26 0 0 0-2-50 44 44 0 0 0-82-10 34 34 0 0 0-50 20 22 22 0 0 0-16 40Z"
+          />
+        </g>
+        <path
+          d="M-1400 450C-900 300-700 380-500 330S-160 290-60 330 160 250 240 290s160 40 240 0 180-50 260 0 240 60 400 20 340-60 460 0 700 60 1400 140Z"
+          fill="#93cbc9"
+        />
+        <path d="M-40 460C110 410 196 280 252 190h76c60 100 150 220 320 270Z" fill="#86658f" />
+        <path d="M300 190h28c60 100 150 220 320 270H380c10-90-10-190-80-270Z" fill="#69496f" />
+        <path d="M250 192q40 16 80 0l-14 30-14-10-10 44-14-40-14 12z" fill="#ff6a3d" />
+        <g fill="#f3e6ea" opacity=".85">
+          <circle cx="292" cy="150" r="24" />
+          <circle cx="268" cy="112" r="30" />
+          <circle cx="306" cy="78" r="26" />
+          <circle cx="280" cy="42" r="18" />
+        </g>
+        <path
+          d="M600 480c170-60 270-150 350-250 56-70 110-140 180-170 60 34 100 106 170 170 110 100 260 190 520 250Z"
+          fill="url(#rock)"
+        />
+        <path
+          d="M1130 60c60 34 100 106 170 170 110 100 260 190 520 250h-560c-50-80 40-140-50-210-54-44-30-130-80-210Z"
+          fill="#3c557f"
+        />
+        <path
+          d="M1130 60c-50 20-92 62-132 108l32 14 24-22 24 38 30-30 24 40 28-34 32 28 20-32 30 10c-36-50-70-98-112-120Z"
+          fill="#fff"
+        />
+        <path
+          d="M1130 60c42 22 76 70 112 120l-30-10-20 32-32-28c-4-44-14-80-30-114Z"
+          fill="#c9dcef"
+        />
+        <path
+          d="M-1400 440C-300 384 200 384 420 392s360 56 560 52 420-40 2000-10v500H-1400Z"
+          fill="#4fa866"
+        />
+        <path
+          d="M-1400 470C-300 414 200 416 420 424s360 52 560 48 420-40 2000-10v500H-1400Z"
+          fill="#3b9156"
+        />
+        <path d="M664 440q44-12 92 4l16 110h-128z" fill="url(#fall)" />
+        <path
+          d="M690 446l-10 100M720 444l2 104M744 448l14 98"
+          stroke="#fff"
+          stroke-width="5"
+          opacity=".8"
+        />
+        <path
+          d="M-1400 520C-200 470 300 482 560 500c90 8 130 30 190 74v400H-1400Z"
+          fill="#1f7d4b"
+        />
+        <path d="M720 590c140-80 300-104 480-98s520-20 1800 20v400H700Z" fill="#f3b65c" />
+        <path d="M930 560c120-40 260-36 380 6 90-40 260-60 1690-40v300H880Z" fill="#e6a248" />
+        <path d="M650 548h114c26 34 66 60 120 92H700c-44-26-62-58-50-92Z" fill="#62cbdc" />
+        <path d="M-1400 640C-200 604 300 610 700 634s700-20 2300-10v400H-1400Z" fill="#ffe2a6" />
+        <path
+          d="M-1400 724q70-20 140 0t140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0 140 0v2000H-1400Z"
+          fill="url(#seaG)"
+          stroke="#fff"
+          stroke-width="7"
+        />
+        <g id="deco"></g>
+        <g transform="translate(168 240) scale(.7)">
+          <path d="M470 764c30-10 150-10 190 0l-28 32H506z" fill="#b5322a" />
+          <path d="M560 620v138h-76z" fill="#fff" />
+          <path d="M572 648v110h64z" fill="#ffd23f" />
+          <path d="M566 610v156" stroke="#5b3a26" stroke-width="6" />
+        </g>
+        <path d="M1130 62V-6" stroke="#5b3a26" stroke-width="7" stroke-linecap="round" />
+        <path d="M1134-6c24-10 40 14 70 2v40c-30 12-46-12-70-2Z" fill="#ff5a4e" />
+        <path
+          id="tr2"
+          fill="none"
+          stroke="#0b2b38"
+          stroke-opacity=".28"
+          stroke-width="44"
+          stroke-linecap="round"
+        />
+        <path
+          id="tr"
+          fill="none"
+          stroke="#fffdf6"
+          stroke-width="32"
+          stroke-linecap="round"
+          d="M80 676C420 640 900 716 1290 664 1590 624 1560 520 1270 536 960 552 620 512 340 536 70 556 90 420 330 412 560 404 700 440 880 372 1010 322 1180 330 1190 260 1198 200 1060 210 1080 150 1088 118 1110 100 1130 78"
+        />
+        <g id="stops"></g>
+        <g id="toks"></g>
+      </svg>
+    </main>
+
+    <style>
+      #setup {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: min(620px, 50vw);
+        background: #fff;
+        padding: clamp(16px, 3.4vh, 36px) clamp(16px, 2.6vw, 40px);
+        overflow-y: auto;
+        z-index: 5;
+        display: flex;
+        flex-direction: column;
+        gap: clamp(12px, 2.1vh, 22px);
+      }
+      #setup h1 {
+        font-size: clamp(34px, 4.2vw, 52px);
+        color: var(--deep);
+        margin-bottom: 8px;
+      }
+      #setup h2 {
+        font:
+          600 17px/1.3 Lexend,
+          sans-serif;
+        margin-bottom: 8px;
+      }
+      .seg {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .seg button {
+        flex: 1 1 auto;
+        padding: 8px 12px;
+      }
+      .seg.units button {
+        flex: 0 1 auto;
+      }
+      .picked {
+        margin-top: 8px;
+        font-size: 15px;
+      }
+      .seg button[aria-pressed='true'] {
+        background: var(--deep);
+        color: #fff;
+      }
+      #names {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 8px;
+        margin-top: 8px;
+      }
+      #names label {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        background: var(--soft);
+        border-radius: 12px;
+        padding: 2px 8px 2px 4px;
+      }
+      #names input {
+        flex: 1;
+        border: 0;
+        background: none;
+        min-height: 44px;
+        font-size: 17px;
+        width: 100%;
+      }
+      #setup .act {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: auto;
+        position: sticky;
+        bottom: calc(-1 * clamp(16px, 3.4vh, 36px));
+        padding: 12px 0;
+        background: #fff;
+      }
+      #setup .act .go {
+        flex: 1 1 200px;
+        font-size: 22px;
+        min-height: 60px;
+      }
+      @media (max-width: 860px) {
+        #setup {
+          inset: 36vh 0 0 0;
+          width: auto;
+          border-radius: 24px 24px 0 0;
+          padding-bottom: 0;
+        }
+        body[data-v='setup'] #map {
+          height: 39vh;
+        }
+        #setup .act {
+          position: sticky;
+          bottom: 0;
+          background: #fff;
+          padding: 8px 0 14px;
+        }
+        #setup .act .go {
+          flex-basis: 100%;
+        }
+        #names {
+          grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        }
+      }
+    </style>
+    <section id="setup"></section>
+
+    <style>
+      #dock {
+        grid-row: 3;
+        background: var(--deep);
+        color: #fff;
+        display: grid;
+        grid-template-columns: minmax(200px, 0.8fr) repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        padding: 10px 12px 12px;
+        position: relative;
+        z-index: 2;
+      }
+      #dock .turn {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      #dock .turn .spr {
+        width: 84px;
+        height: 84px;
+      }
+      #dock .turn b {
+        font:
+          400 clamp(22px, 2.2vw, 34px)/1.1 'Paytone One',
+          Lexend,
+          sans-serif;
+        display: block;
+      }
+      .lv {
+        color: #fff;
+        text-align: left;
+        padding: 12px 18px;
+        min-height: 96px;
+        border-radius: 18px;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 14px;
+        align-items: center;
+        font-size: clamp(16px, 1.5vw, 22px);
+        line-height: 1.25;
+      }
+      .lv i {
+        font:
+          400 clamp(44px, 4.6vw, 72px)/1 'Paytone One',
+          Lexend,
+          sans-serif;
+      }
+      .lv1 {
+        background: var(--leaf);
+      }
+      .lv2 {
+        background: var(--sea);
+      }
+      .lv3 {
+        background: var(--fire);
+      }
+      .lv small {
+        font-size: 15px;
+        font-weight: 500;
+        display: block;
+      }
+      @media (max-width: 860px) {
+        #dock {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 8px;
+        }
+        #dock .turn {
+          grid-column: 1/-1;
+        }
+        #dock .turn .spr {
+          width: 48px;
+          height: 48px;
+        }
+        .lv {
+          padding: 10px;
+          min-height: 88px;
+          grid-template-columns: 1fr;
+          font-size: 14px;
+        }
+        .lv i {
+          font-size: 34px;
+        }
+        .lv small {
+          display: none;
+        }
+      }
+    </style>
+    <footer id="dock" hidden></footer>
+
+    <style>
+      .ov {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        color: #fff;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        overflow: hidden;
+      }
+      .ov > svg.bg {
+        position: absolute;
+        inset: auto 0 0 0;
+        width: 100%;
+        height: 58%;
+        z-index: 0;
+      }
+      .ov > * {
+        position: relative;
+        z-index: 1;
+      }
+      .ov header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px clamp(14px, 2.4vw, 36px);
+      }
+      .ov header .spr {
+        width: 68px;
+        height: 68px;
+        background: #fff;
+        border-radius: 50%;
+        padding: 7px;
+      }
+      .ov header b {
+        font:
+          400 clamp(20px, 2.2vw, 32px)/1.1 'Paytone One',
+          Lexend,
+          sans-serif;
+        flex: 1;
+      }
+      .ov header b small {
+        display: block;
+        font:
+          500 16px/1.4 Lexend,
+          sans-serif;
+      }
+      #clock {
+        width: 88px;
+        height: 88px;
+        border-radius: 50%;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        font:
+          400 34px/1 'Paytone One',
+          Lexend,
+          sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(#fff 58%, transparent 60%),
+          conic-gradient(var(--sun) var(--p, 100%), #0004 0);
+      }
+      #clock.low {
+        background:
+          radial-gradient(#fff 58%, transparent 60%),
+          conic-gradient(var(--coral) var(--p, 100%), #0004 0);
+        color: #b5322a;
+      }
+      #clock.off {
+        font-size: 20px;
+      }
+      .mid {
+        display: flex;
+        flex-direction: column;
+        justify-content: safe center;
+        gap: clamp(14px, 3vh, 34px);
+        padding: 8px clamp(16px, 6vw, 110px);
+        overflow-y: auto;
+      }
+      .ask {
+        font-size: clamp(17px, 1.7vw, 24px);
+      }
+      .txt {
+        font-size: clamp(23px, min(3.7vw, 6.6vh), 56px);
+        line-height: 1.28;
+        font-weight: 600;
+        text-wrap: pretty;
+      }
+      .gap {
+        display: inline-block;
+        width: 3.6em;
+        border-bottom: 0.12em solid var(--sun);
+        height: 0.9em;
+      }
+      .opts {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: clamp(8px, 1.6vh, 16px);
+      }
+      .opts button {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        text-align: left;
+        background: #fff;
+        color: var(--ink);
+        font-size: clamp(19px, min(2.6vw, 4.6vh), 38px);
+        line-height: 1.15;
+        padding: clamp(10px, 1.8vh, 20px) 20px;
+        border-radius: 18px;
+      }
+      .opts i {
+        font:
+          400 1em/1 'Paytone One',
+          Lexend,
+          sans-serif;
+        color: var(--sea);
+        width: 1.1em;
+        flex: none;
+      }
+      .opts .no {
+        background: #0003;
+        color: #fff;
+        text-decoration: line-through;
+        opacity: 1;
+      }
+      .opts .no i {
+        color: #fff;
+      }
+      .opts .yes {
+        background: var(--sun);
+        opacity: 1;
+      }
+      .bar {
+        min-height: 92px;
+        padding: 12px clamp(16px, 6vw, 110px) 20px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        font-size: 18px;
+      }
+      .bar button {
+        color: var(--ink);
+      }
+      .bar .who {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: #fff;
+        padding: 4px 16px 4px 6px;
+        font-size: 20px;
+      }
+      .bar .go {
+        font-size: 22px;
+        min-height: 60px;
+        padding-inline: 30px;
+      }
+      .bar p {
+        font-size: clamp(18px, 1.8vw, 26px);
+        margin-right: 8px;
+      }
+      .root {
+        display: inline-block;
+        background: var(--sun);
+        color: var(--ink);
+        border-radius: 12px;
+        padding: 0.1em 0.5em;
+        font-family: 'Paytone One', Lexend, sans-serif;
+        font-weight: 400;
+      }
+      .let {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        vertical-align: middle;
+      }
+      .let span {
+        background: var(--sun);
+        color: var(--ink);
+        border-radius: 8px;
+        min-width: 1.5em;
+        padding: 0.1em 0.3em;
+        text-align: center;
+        font-weight: 700;
+      }
+      .let i {
+        width: 0.8em;
+      }
+      .boxes {
+        position: relative;
+        display: flex;
+        gap: clamp(3px, 0.5vw, 8px);
+        --w: min(64px, calc((100vw - 60px) / var(--n) - 6px));
+      }
+      .boxes span {
+        width: var(--w);
+        aspect-ratio: 0.86;
+        background: #fff;
+        color: var(--ink);
+        border-radius: clamp(4px, 0.7vw, 12px);
+        display: grid;
+        place-items: center;
+        font:
+          400 calc(var(--w) * 0.62)/1 'Paytone One',
+          Lexend,
+          sans-serif;
+        text-transform: uppercase;
+      }
+      .boxes span.sp {
+        background: none;
+        color: #fff;
+        width: calc(var(--w) * 0.4);
+      }
+      .boxes span.cur {
+        box-shadow: inset 0 0 0 4px var(--sun);
+      }
+      .boxes span.gh {
+        color: #8aa0a8;
+      }
+      .boxes input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        font-size: 16px;
+        cursor: text;
+      }
+      .ver {
+        font-size: clamp(20px, 2.2vw, 32px);
+        font-weight: 600;
+      }
+      .word {
+        font:
+          400 clamp(44px, min(8vw, 13vh), 120px)/1 'Paytone One',
+          Lexend,
+          sans-serif;
+        overflow-wrap: anywhere;
+      }
+      .mean {
+        font-size: clamp(20px, min(2.7vw, 4.6vh), 40px);
+        font-weight: 600;
+      }
+      .ex {
+        font-size: clamp(20px, min(2.5vw, 4.3vh), 36px);
+        line-height: 1.35;
+      }
+      .ex mark {
+        background: var(--sun);
+        color: var(--ink);
+        border-radius: 6px;
+        padding: 0 0.2em;
+      }
+      .tr {
+        font-size: clamp(17px, min(1.9vw, 3.4vh), 28px);
+        line-height: 1.4;
+        font-weight: 400;
+      }
+      @media (max-width: 600px) {
+        .opts {
+          grid-template-columns: 1fr;
+        }
+        .ov header .spr {
+          width: 44px;
+          height: 44px;
+        }
+        #clock {
+          width: 64px;
+          height: 64px;
+          font-size: 24px;
+        }
+      }
+    </style>
+    <section id="q" class="ov" hidden></section>
+
+    <style>
+      #card {
+        position: fixed;
+        inset: 0;
+        z-index: 12;
+        display: grid;
+        place-items: center;
+        background: #0b2b38b3;
+        padding: 16px;
+      }
+      #card > div {
+        background: var(--bg, var(--sun));
+        color: var(--fg, var(--ink));
+        border-radius: 32px;
+        padding: clamp(22px, 4vw, 48px);
+        max-width: 640px;
+        text-align: center;
+        display: grid;
+        gap: 16px;
+        justify-items: center;
+      }
+      #card svg {
+        width: 130px;
+        height: 130px;
+      }
+      #card h2 {
+        font-size: clamp(32px, 4.4vw, 56px);
+      }
+      #card p {
+        font-size: clamp(18px, 1.9vw, 26px);
+      }
+      #card .go {
+        font-size: 22px;
+        min-height: 60px;
+        padding-inline: 36px;
+        background: var(--deep);
+        color: #fff;
+      }
+      #card .row {
+        justify-content: center;
+      }
+      #card .who {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: #fff;
+        font-size: 20px;
+        padding: 4px 16px 4px 6px;
+      }
+      #card .who .spr {
+        width: 52px;
+        height: 52px;
+      }
+      #card .no {
+        color: var(--ink);
+      }
+      .ipa {
+        font:
+          500 clamp(26px, min(4.4vw, 7.4vh), 64px)/1.2 'Noto Sans',
+          'Segoe UI',
+          Arial,
+          sans-serif;
+      }
+      .leg {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+        gap: 10px;
+      }
+      .leg div {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 18px;
+        line-height: 1.35;
+      }
+      .leg i {
+        flex: none;
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+      }
+      .leg svg {
+        width: 32px;
+        height: 32px;
+      }
+      .x2 {
+        background: var(--sun);
+        color: var(--ink);
+        border-radius: 8px;
+        padding: 0 7px;
+        font-weight: 700;
+      }
+      #end {
+        background: var(--deep);
+        overflow-y: auto;
+        display: block;
+      }
+      #pod {
+        display: flex;
+        justify-content: center;
+        align-items: flex-end;
+        gap: 10px;
+        padding: 0 16px;
+        background: #1690a3;
+        height: min(48vh, 420px);
+      }
+      #pod div {
+        flex: 0 1 230px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      #pod .spr {
+        width: clamp(80px, 11vw, 150px);
+        height: clamp(80px, 11vw, 150px);
+      }
+      #pod b {
+        background: #fff;
+        color: var(--ink);
+        width: 100%;
+        border-radius: 18px 18px 0 0;
+        padding: 12px 8px;
+        font:
+          400 clamp(17px, 1.9vw, 28px)/1.15 'Paytone One',
+          Lexend,
+          sans-serif;
+      }
+      #pod b small {
+        display: block;
+        font:
+          500 16px/1.4 Lexend,
+          sans-serif;
+      }
+      #pod .r1 b {
+        background: var(--sun);
+      }
+      #end h1 {
+        background: #1690a3;
+        text-align: center;
+        padding: clamp(20px, 4vh, 40px) 16px 14px;
+        font-size: clamp(30px, 4.2vw, 60px);
+      }
+      #end .low {
+        max-width: 1240px;
+        margin: auto;
+        padding: 24px 16px 48px;
+        display: grid;
+        gap: 22px;
+      }
+      #end ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 6px;
+      }
+      #end ol li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: #0a3a49;
+        border-radius: 14px;
+        padding: 6px 16px 6px 8px;
+        font-size: 19px;
+      }
+      #end ol li span {
+        margin-left: auto;
+        font-weight: 500;
+      }
+      .rev {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+        gap: 10px;
+      }
+      .rev article {
+        background: #fff;
+        color: var(--ink);
+        border-radius: 16px;
+        padding: 14px 18px;
+        font-weight: 400;
+      }
+      .rev b {
+        font:
+          400 24px/1.2 'Paytone One',
+          Lexend,
+          sans-serif;
+        color: var(--deep);
+      }
+      .rev em {
+        font-style: normal;
+        color: #4b626b;
+      }
+      .rev strong {
+        font-weight: 600;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .row button {
+        color: var(--ink);
+      }
+      dialog {
+        border: 0;
+        border-radius: 24px;
+        padding: 0;
+        width: min(1100px, 94vw);
+        max-height: 90vh;
+        color: var(--ink);
+        background: #fff;
+      }
+      dialog::backdrop {
+        background: #0b2b38b3;
+      }
+      dialog .hd {
+        position: sticky;
+        top: 0;
+        background: var(--deep);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px 12px 24px;
+        z-index: 1;
+      }
+      dialog .hd h2 {
+        flex: 1;
+        font-size: 26px;
+      }
+      dialog .hd button {
+        color: var(--ink);
+      }
+      dialog .bd {
+        padding: 18px 24px 28px;
+        display: grid;
+        gap: 12px;
+        font-weight: 400;
+      }
+      .gh2 {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+      }
+      .gh2 h3 {
+        font-size: 24px;
+        flex: 1 1 240px;
+        color: var(--deep);
+      }
+      .wl {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr));
+        gap: 8px;
+      }
+      .wl label {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr);
+        gap: 4px 10px;
+        background: var(--soft);
+        border-radius: 14px;
+        padding: 10px 14px;
+        cursor: pointer;
+        font-size: 16px;
+      }
+      .wl input {
+        width: 22px;
+        height: 22px;
+        accent-color: #0d4a5c;
+        margin: 3px 0 0;
+      }
+      .wl b {
+        font-weight: 700;
+        font-size: 18px;
+      }
+      .wl small {
+        font-size: 15px;
+        color: #38525c;
+        display: block;
+      }
+      #toast {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        transform: translateX(-50%);
+        z-index: 40;
+        background: #fff;
+        color: var(--ink);
+        padding: 12px 20px;
+        border-radius: 14px;
+        font-weight: 600;
+        box-shadow: 0 6px 0 #0004;
+      }
+      .cf {
+        position: fixed;
+        top: -20px;
+        width: 14px;
+        height: 22px;
+        z-index: 20;
+        animation: fall 3.4s linear forwards;
+        pointer-events: none;
+      }
+      @keyframes fall {
+        to {
+          transform: translateY(110vh) rotate(700deg);
+        }
+      }
+    </style>
+    <section id="card" hidden></section>
+    <section id="end" class="ov" hidden></section>
+    <dialog id="dlg"></dialog>
+    <div id="toast" role="status" hidden></div>
+
+    <script>
+      {
+        /* Dữ liệu do app/routes/climb.$slug.tsx chèn vào: các bộ từ cùng sách, xem shared/logic/climb.ts */
+        const DATA = /*CLIMB_DATA*/ null;
+        const DECKS = DATA.decks,
+          WORDS = DECKS.flatMap((d, g) => d.words.map((x) => ({ ...x, g })));
+        const deckName = (d) => (d.no == null ? d.name : `Unit ${d.no}: ${d.name}`);
+        const $ = (id) => document.getElementById(id),
+          esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+        const ANI = [
+          ['crab', 'Đội Cua'],
+          ['whale', 'Đội Cá voi'],
+          ['turtle', 'Đội Rùa'],
+          ['camel', 'Đội Lạc đà'],
+          ['octo', 'Đội Bạch tuộc'],
+          ['flam', 'Đội Hồng hạc'],
+        ];
+        const spr = (a) => `<svg class="spr" aria-hidden="true"><use href="#s-${a}"/></svg>`;
+        const POS = { n: 'noun', v: 'verb', adj: 'adjective', adv: 'adverb', phr: 'phrase' };
+        const posOf = (x) => POS[x.pos] ?? 'word',
+          tag = (x) => (x.pos ? `(${x.pos})` : '');
+        const LV = {
+          1: ['Chọn từ theo nghĩa', 'Trắc nghiệm A B C D'],
+          2: ['Điền từ vào câu', 'Trắc nghiệm, đáp án dễ nhầm'],
+          3: ['Viết đúng từ', 'Xếp lại các chữ cái'],
+        };
+        const Y = '#ffd23f',
+          R = '#ff7a6b',
+          V = '#7647cd',
+          M = '#5fe0d0';
+        /* ô đặc biệt: màu, tiêu đề, lời trên thẻ (# là tên đội, @ là số bước), chú thích trong luật chơi */
+        const SPEC = {
+          plus: [Y, 'Cộng điểm!', '# được cộng @ bước.', 'Cộng điểm: tiến ngẫu nhiên 1 đến 3 bước'],
+          minus: [R, 'Trừ điểm!', '# bị trừ @ bước.', 'Trừ điểm: lùi ngẫu nhiên 1 đến 3 bước'],
+          swap: [
+            V,
+            'Đổi điểm!',
+            '# đang ở bước ~. Đổi vị trí với đội nào?',
+            'Đổi điểm: đổi vị trí với một đội tự chọn',
+          ],
+          take: [
+            V,
+            'Lấy điểm!',
+            '# lấy tối đa 2 bước của đội nào?',
+            'Lấy điểm: lấy 2 bước của một đội tự chọn',
+          ],
+          again: [
+            Y,
+            'Thêm lượt!',
+            '# được chơi thêm một lượt ngay bây giờ.',
+            'Thêm lượt: chơi tiếp một câu nữa',
+          ],
+          dbl: [
+            Y,
+            'Nhân đôi!',
+            'Câu tiếp theo của # được nhân đôi số bước.',
+            'Nhân đôi: câu tiếp theo được gấp đôi số bước',
+          ],
+          skip: [R, 'Mất lượt!', '# nghỉ lượt kế tiếp.', 'Mất lượt: nghỉ lượt kế tiếp'],
+          heart: [
+            Y,
+            'Thêm cơ hội!',
+            'Cả lớp được sai thêm 1 câu.',
+            'Thêm cơ hội: được sai thêm 1 câu',
+          ],
+          boat: [Y, 'Thuận gió!', 'Con thuyền đưa # tiến thêm 2 bước.', 'Thuyền: tiến 2 bước'],
+          camel: [Y, 'Cưỡi lạc đà!', 'Lạc đà chở # tiến thêm 2 bước.', 'Lạc đà: tiến 2 bước'],
+          storm: [R, 'Bão tuyết!', 'Gió tuyết đẩy # lùi 2 bước.', 'Bão tuyết: lùi 2 bước'],
+          talk: [
+            M,
+            'Thử thách phát âm',
+            '# có 10 giây để đọc đúng từ trên màn hình. Đọc đúng được 2 bước.',
+            'Phát âm: đọc đúng một từ trong 10 giây, được 2 bước',
+          ],
+        };
+        const key = (x) => x.id,
+          shuf = (a) => {
+            a = [...a];
+            for (let i = a.length - 1; i > 0; i--) {
+              const j = (Math.random() * (i + 1)) | 0;
+              [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+          };
+        const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+        let cfg = {
+          n: 4,
+          names: ANI.map((a) => a[1]),
+          len: 18,
+          time: 30,
+          off: [],
+          units: [DATA.current],
+          mute: false,
+        };
+        let S = null,
+          Q = null,
+          K = null,
+          hist = [],
+          saved = null,
+          busy = false,
+          last = 0;
+
+        /* Lưu và khôi phục. Ván đang chơi trỏ tới từ theo vị trí, nên SIG đổi (sách thêm, bớt từ) thì bỏ ván cũ. */
+        const KEY = 'mochi-climb:' + DATA.book,
+          SIG = WORDS.map((x) => x.id).join();
+        const store = () => {
+          try {
+            localStorage.setItem(
+              KEY,
+              JSON.stringify({ cfg, sig: SIG, S: S && !S.over ? S : null }),
+            );
+          } catch {}
+        };
+
+        /* âm thanh */
+        let ac;
+        const tone = (f, t = 0, d = 0.14, type = 'triangle', v = 0.16) => {
+          if (cfg.mute) return;
+          try {
+            ac ??= new AudioContext();
+            const o = ac.createOscillator(),
+              g = ac.createGain(),
+              s = ac.currentTime + t;
+            o.type = type;
+            o.frequency.value = f;
+            g.gain.setValueAtTime(v, s);
+            g.gain.exponentialRampToValueAtTime(0.001, s + d);
+            o.connect(g).connect(ac.destination);
+            o.start(s);
+            o.stop(s + d);
+          } catch {}
+        };
+        const sfx = {
+          ok: () => [523, 659, 784].forEach((f, i) => tone(f, i * 0.09, 0.22)),
+          bad: () => {
+            tone(200, 0, 0.22, 'sawtooth', 0.08);
+            tone(150, 0.16, 0.3, 'sawtooth', 0.08);
+          },
+          hop: (i) => tone(380 + i * 60, 0, 0.1),
+          tick: () => tone(900, 0, 0.05, 'square', 0.05),
+          win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.3)),
+          storm: () => [420, 340, 260, 190].forEach((f, i) => tone(f, i * 0.12, 0.25, 'sine', 0.2)),
+        };
+        const voice = () => {
+          try {
+            return speechSynthesis
+              .getVoices()
+              .filter((v) => /^en/i.test(v.lang))
+              .sort((a, b) => /GB/.test(b.lang) - /GB/.test(a.lang))[0];
+          } catch {}
+        };
+        try {
+          speechSynthesis.getVoices();
+        } catch {}
+
+        /* bản đồ */
+        const tr = $('tr'),
+          L = tr.getTotalLength(),
+          at = (f) => tr.getPointAtLength(L * Math.min(1, Math.max(0, f)));
+        $('tr2').setAttribute('d', tr.getAttribute('d'));
+        const put = (id, x, y, h, w = h * 0.77) =>
+          `<use href="#${id}" x="${x - w / 2}" y="${y - h}" width="${w}" height="${h}"/>`;
+        $('deco').innerHTML =
+          [
+            [-60, 506, 110],
+            [40, 512, 96],
+            [470, 506, 92],
+            [560, 512, 104],
+          ]
+            .map((a) => put('tree', ...a))
+            .join('') +
+          [
+            [-120, 650, 120],
+            [190, 644, 86],
+            [250, 652, 100],
+            [420, 650, 92],
+            [500, 646, 80],
+            [600, 650, 90],
+          ]
+            .map((a) => put('tree', ...a))
+            .join('') +
+          [
+            [120, 652, 104],
+            [340, 648, 96],
+          ]
+            .map((a) => put('palm', ...a))
+            .join('') +
+          [
+            [1010, 520, 62],
+            [1470, 506, 74],
+            [1560, 524, 60],
+            [1090, 646, 60],
+            [1200, 640, 74],
+          ]
+            .map((a) => put('cact', ...a, a[2] * 0.6))
+            .join('') +
+          [
+            [60, 838, 96],
+            [960, 840, 104],
+            [1080, 836, 76],
+            [1460, 840, 110],
+            [300, 840, 80],
+          ]
+            .map((a) => put('fan', ...a, a[2]))
+            .join('') +
+          [
+            [200, 800, 30],
+            [820, 806, 34],
+            [1240, 800, 34],
+            [1340, 822, 26],
+          ]
+            .map((a) => put('fish', ...a, a[2] * 1.7))
+            .join('');
+        const mkMap = (len, cls) => {
+          const more = shuf(['again', 'dbl', 'take', 'skip']),
+            at = (f) => Math.round(f * len),
+            fix =
+              len === 12
+                ? {
+                    [at(0.9)]: 'storm',
+                    ...(Math.random() < 0.5 ? { [at(0.17)]: 'boat' } : { [at(0.42)]: 'camel' }),
+                  }
+                : { [at(0.17)]: 'boat', [at(0.42)]: 'camel', [at(0.9)]: 'storm' };
+          const add = cls
+            ? {
+                12: ['talk', 'talk', 'talk', 'plus', 'minus', 'heart'],
+                18: ['talk', 'talk', 'talk', 'talk', 'plus', 'plus', 'minus', 'dbl', 'heart'],
+                24: [
+                  'talk',
+                  'talk',
+                  'talk',
+                  'talk',
+                  'talk',
+                  'plus',
+                  'plus',
+                  'minus',
+                  'minus',
+                  'dbl',
+                  'dbl',
+                  'heart',
+                  'heart',
+                ],
+              }[len]
+            : {
+                12: ['talk', 'talk', 'swap', 'plus', 'minus', more[0]],
+                18: ['talk', 'talk', 'talk', 'swap', 'plus', 'minus', ...more.slice(0, 3)],
+                24: [
+                  'talk',
+                  'talk',
+                  'talk',
+                  'talk',
+                  'swap',
+                  'swap',
+                  'plus',
+                  'plus',
+                  'minus',
+                  ...more,
+                ],
+              }[len];
+          const free = Array.from({ length: len - 1 }, (_, i) => i + 1).filter((i) => !fix[i]);
+          let m;
+          for (let n = 0; n < 200; n++) {
+            const f = shuf(free);
+            m = { ...fix };
+            add.forEach((k, i) => (m[f[i]] = k));
+            if (
+              !Array.from({ length: len - 1 }, (_, i) => i + 1).some(
+                (i) => m[i] && m[i] === m[i + 1],
+              )
+            )
+              break;
+          }
+          return m;
+        };
+        let pre = {};
+        const plan = () => (pre[cfg.len + '/' + (cfg.n === 1)] ??= mkMap(cfg.len, cfg.n === 1));
+        const drawStops = (len, sp) => {
+          let h = '';
+          for (let i = 0; i < len; i++) {
+            const p = at(i / len),
+              k = sp[i];
+            h += k
+              ? `<circle cx="${p.x}" cy="${p.y}" r="36" fill="${SPEC[k][0]}" stroke="#fffdf6" stroke-width="6"/><use href="#i-${k}" x="${p.x - 23}" y="${p.y - 23}" width="46" height="46"/>`
+              : `<circle cx="${p.x}" cy="${p.y}" r="24" fill="#0d4a5c" stroke="#fffdf6" stroke-width="5"/><text x="${p.x}" y="${p.y + 8.5}">${i || ''}</text>`;
+          }
+          $('stops').innerHTML = h;
+        };
+        const place = (f, k, m) => {
+          const p = at(f),
+            off = (k - (m - 1) / 2) * Math.min(46, 200 / m);
+          return [p.x + off, p.y + 6];
+        };
+        const drawToks = (list, on) => {
+          $('toks').innerHTML = list
+            .map((t, i) => {
+              const same = list.filter((o) => o.f === t.f),
+                [x, y] = place(t.f, same.indexOf(t), same.length);
+              return `<g class="tok ${i === on ? 'on' : ''}" id="tk${i}" transform="translate(${x} ${y})"><ellipse rx="34" ry="9" fill="#0b2b38" opacity=".35"/><g class="bob"><use href="#s-${t.a}" x="-48" y="-94" width="96" height="96"/></g></g>`;
+            })
+            .join('');
+        };
+        const toks = () =>
+          drawToks(
+            S.T.map((t) => ({ a: t.a, f: t.pos / S.len })),
+            S.turn,
+          );
+        const move = (i, d) =>
+          new Promise((done) => {
+            const t = S.T[i],
+              a = t.pos,
+              b = Math.max(0, Math.min(S.len, a + d)),
+              g = $('tk' + i);
+            t.pos = b;
+            store();
+            if (a === b || calm || !g) {
+              toks();
+              return done();
+            }
+            g.parentNode.append(g);
+            const n = Math.abs(b - a),
+              T = Math.min(n * 420, 2400),
+              t0 = performance.now();
+            let hop = -1;
+            const step = (now) => {
+              const u = Math.min(1, (now - t0) / T),
+                s = u * n,
+                k = Math.min(n - 1, s | 0);
+              if (k !== hop) sfx.hop((hop = k));
+              const p = at((a + (b - a) * u) / S.len);
+              g.setAttribute(
+                'transform',
+                `translate(${p.x} ${p.y + 6 - Math.sin((s - k) * Math.PI) * 46})`,
+              );
+              if (u < 1) requestAnimationFrame(step);
+              else {
+                toks();
+                done();
+              }
+            };
+            requestAnimationFrame(step);
+          });
+
+        /* chọn màn hình */
+        const view = (v) => {
+          document.body.dataset.v = v;
+          $('setup').hidden = v !== 'setup';
+          $('top').hidden = $('dock').hidden = v === 'setup';
+          $('end').hidden = v !== 'end';
+          $('sv').setAttribute(
+            'preserveAspectRatio',
+            v === 'setup'
+              ? innerWidth > 860
+                ? 'xMaxYMid slice'
+                : 'xMidYMid meet'
+              : 'xMidYMid meet',
+          );
+          $('menu').open = false;
+        };
+        const toast = (t) => {
+          const e = $('toast');
+          e.textContent = t;
+          e.hidden = false;
+          clearTimeout(toast.h);
+          toast.h = setTimeout(() => (e.hidden = true), 3200);
+        };
+        const seg = (a, list, cur) =>
+          `<div class="seg">${list.map(([v, l]) => `<button data-a="${a}" data-v="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`;
+        const inUnits = (x) => cfg.units.includes(DECKS[x.g].id),
+          live = () => WORDS.filter((x) => inUnits(x) && !cfg.off.includes(key(x)));
+
+        const setup = () => {
+          view('setup');
+          const on = live().length;
+          $('setup').innerHTML =
+            `<div><h1>Chinh phục kỳ quan</h1><p>Trả lời đúng câu hỏi từ vựng để leo lên đỉnh núi.</p></div>
+  ${
+    DECKS.length > 1
+      ? `<div><h2>Chọn unit, có thể chọn nhiều</h2><div class="seg units">${DECKS.map((d) => `<button data-a="unit" data-v="${esc(d.id)}" title="${esc(d.name)}" aria-label="${esc(deckName(d))}" aria-pressed="${cfg.units.includes(d.id)}">${d.no == null ? esc(d.name) : `Unit ${d.no}`}</button>`).join('')}</div><p class="picked">${DECKS.filter(
+          (d) => cfg.units.includes(d.id),
+        )
+          .map((d) => esc(deckName(d)))
+          .join(', ')}</p></div>`
+      : `<p><b>${esc(deckName(DECKS[0]))}</b></p>`
+  }
+  <div><h2>Số đội</h2>${seg(
+    'n',
+    [
+      [1, 'Cả lớp'],
+      [2, '2'],
+      [3, '3'],
+      [4, '4'],
+      [5, '5'],
+      [6, '6'],
+    ],
+    cfg.n,
+  )}
+  ${
+    cfg.n > 1
+      ? `<div id="names">${ANI.slice(0, cfg.n)
+          .map(
+            (a, i) =>
+              `<label>${spr(a[0])}<input id="nm${i}" maxlength="18" aria-label="Tên đội ${i + 1}" value="${esc(cfg.names[i])}"></label>`,
+          )
+          .join('')}</div>`
+      : `<p style="margin-top:8px">Cả lớp leo cùng nhau và được sai tối đa 5 câu.</p>`
+  }</div>
+  <div><h2>Đường leo</h2>${seg(
+    'len',
+    [
+      [12, '12 bước'],
+      [18, '18 bước'],
+      [24, '24 bước'],
+    ],
+    cfg.len,
+  )}</div>
+  <div><h2>Thời gian mỗi câu</h2>${seg(
+    'time',
+    [
+      [15, '15 giây'],
+      [30, '30 giây'],
+      [45, '45 giây'],
+      [60, '60 giây'],
+      [0, 'Không giới hạn'],
+    ],
+    cfg.time,
+  )}</div>
+  <div><h2>Từ vựng: đang dùng ${on} trong ${WORDS.filter(inUnits).length} mục từ</h2><button data-a="words">Xem và chọn từ</button></div>
+  <div class="act"><button class="go" data-a="start" ${on < 4 ? 'disabled' : ''}>Bắt đầu</button>${saved ? `<button data-a="resume">Chơi tiếp ván trước</button>` : ''}<button data-a="rules">Luật chơi</button><button data-a="full">Toàn màn hình</button><button data-a="exit">Về bộ từ vựng</button></div>${on < 4 ? '<p>Cần chọn ít nhất 4 từ.</p>' : ''}`;
+          drawStops(cfg.len, plan());
+          const f =
+            innerWidth > 860
+              ? [0.31, 0.37, 0.43, 0.85, 0.93, 0.27]
+              : [0.1, 0.28, 0.4, 0.5, 0.7, 0.9];
+          drawToks(
+            (cfg.n > 1 ? ANI.slice(0, cfg.n) : [ANI[2]]).map((a, i) => ({ a: a[0], f: f[i] })),
+            0,
+          );
+        };
+
+        const chips = () => {
+          $('chips').innerHTML = S.T.map(
+            (t, i) =>
+              `<div class="chip ${i === S.turn ? 'on' : ''}">${spr(t.a)}<span class="t"><b>${esc(t.name)}</b><small>${t.x2 ? `<span class="x2">x2</span> ` : ''}${t.skip ? 'Nghỉ lượt tới, ' : ''}${t.pos >= S.len ? 'Đã tới đỉnh' : `Bước ${t.pos}/${S.len}`}${S.cls ? `, còn được sai ${S.lives} câu` : ''}</small></span>${S.edit ? `<button data-a="adj" data-v="${i},-1" aria-label="Lùi 1 bước">−</button><button data-a="adj" data-v="${i},1" aria-label="Tiến 1 bước">+</button>` : ''}</div>`,
+          ).join('');
+        };
+        const board = () => {
+          view('board');
+          Q = null;
+          $('q').hidden = $('card').hidden = true;
+          chips();
+          const t = S.T[S.turn],
+            x2 = t.x2 ? 2 : 1,
+            fin = !S.cls && S.T.some((x) => x.pos >= S.len);
+          $('dock').innerHTML =
+            `<div class="turn">${spr(t.a)}<div>${S.back != null ? 'Thêm lượt' : fin ? 'Lượt cuối' : x2 > 1 ? 'Nhân đôi số bước' : 'Đến lượt'}<b>${esc(t.name)}</b></div></div>` +
+            [1, 2, 3]
+              .map(
+                (l) =>
+                  `<button class="lv lv${l}" data-a="ask" data-v="${l}"><i>+${l * x2}</i><span>${LV[l][0]}<small>${LV[l][1]}</small></span></button>`,
+              )
+              .join('');
+          $('bundo').disabled = !hist.length;
+          $('bedit').textContent = S.edit ? 'Xong, ẩn nút sửa bước' : 'Sửa số bước';
+          $('bsnd').textContent = cfg.mute ? 'Bật âm thanh' : 'Tắt âm thanh';
+          toks();
+          store();
+        };
+
+        /* câu hỏi */
+        const can = (x, lv) => lv === 1 || (lv === 2 ? !!x.s : x.spell);
+        /* Mức nào không có từ phù hợp thì lấy từ bất kỳ và hỏi bằng nghĩa. */
+        const draw = (lv) => {
+          const all = live().map((x) => WORDS.indexOf(x)),
+            fit = all.filter((i) => can(WORDS[i], lv)),
+            from = fit.length ? fit : all;
+          let p = from.filter((i) => !S.used.includes(i));
+          if (!p.length) {
+            S.used = S.used.filter((i) => !from.includes(i));
+            p = from;
+          }
+          return p[(Math.random() * p.length) | 0];
+        };
+        const letters = (w) => w.toLowerCase().replace(/[^a-z]/g, '');
+        const mix = (w) =>
+          w.replace(/[a-z]+/gi, (p) => {
+            p = p.toLowerCase();
+            if (new Set(p).size < 2) return p;
+            let s;
+            do s = shuf(p).join('');
+            while (s === p);
+            return s;
+          });
+        const make = (lv, who) => {
+          const i = draw(lv),
+            x = WORDS[i];
+          return {
+            i,
+            lv,
+            who,
+            step: lv * (S.T[who].x2 ? 2 : 1),
+            gain: 0,
+            phase: 'ask',
+            steal: false,
+            hint: 0,
+            val: '',
+            out: [],
+            left: S.time * 1000,
+            max: S.time * 1000,
+            pause: false,
+            mix: lv === 3 ? mix(x.w) : '',
+            opts: lv === 3 ? [] : shuf([x.w, ...shuf(lv === 1 ? x.d1 : x.d2).slice(0, 3)]),
+          };
+        };
+        const BG = {
+          1: `<svg class="bg" viewBox="0 0 1600 500" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M-20 500C40 260 220 150 420 130 340 220 330 380 380 500ZM1620 500c-30-260-200-380-420-410 90 100 110 270 60 410ZM500 500c60-150 160-220 300-230 130 20 230 90 280 230Z" fill="#17653b"/><path d="M60 500c40-150 150-280 340-360M1560 500c-40-190-150-310-330-400M800 280v220" stroke="#1d7a46" stroke-width="10" fill="none"/></svg>`,
+          2: `<svg class="bg" viewBox="0 0 1600 500" preserveAspectRatio="none" aria-hidden="true"><path d="M0 170q100-60 200 0t200 0 200 0 200 0 200 0 200 0 200 0 200 0v330H0Z" fill="#096180"/><path d="M0 330q100-60 200 0t200 0 200 0 200 0 200 0 200 0 200 0 200 0v170H0Z" fill="#085570"/></svg>`,
+          3: `<svg class="bg" viewBox="0 0 1600 500" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M260 500C520 420 640 220 720 60h160c80 160 200 360 460 440Z" fill="#8f231d"/><path d="M720 60q80 40 160 0l-30 80-34-30-20 120-32-110-24 26z" fill="#a93028"/></svg>`,
+        };
+        const head = (who, sub, clock = true) =>
+          `<header>${spr(S.T[who].a)}<b>${esc(S.T[who].name)}<small>${sub}</small></b>${clock ? `<button id="clock" data-a="pause" aria-label="Tạm dừng hoặc chạy tiếp đồng hồ"></button>` : ''}</header>`;
+        const boxes = () => {
+          const w = WORDS[Q.i].w;
+          let k = 0;
+          const v = Q.val;
+          return [...w]
+            .map((c) => {
+              if (!/[a-z]/i.test(c)) return `<span class="sp">${esc(c)}</span>`;
+              const j = k++;
+              return `<span class="${j === v.length ? 'cur' : ''} ${j >= v.length && j < Q.hint ? 'gh' : ''}">${v[j] || (j < Q.hint ? c : '')}</span>`;
+            })
+            .join('');
+        };
+        const paint = () => {
+          const x = WORDS[Q.i],
+            el = $('q');
+          el.hidden = false;
+          el.className = 'ov lv' + Q.lv;
+          if (Q.phase === 'done') return reveal(x, el);
+          const mean = x.def
+              ? `${esc(x.def[0].toUpperCase() + x.def.slice(1))}${/[.!?]$/.test(x.def) ? '' : '.'}`
+              : esc(x.vi || x.w),
+            gap = x.s
+              ? x.s.map(esc).join(`<span class="gap" aria-label="chỗ trống"></span>`)
+              : mean,
+            ask = Q.phase === 'ask';
+          const clue =
+            Q.lv < 3
+              ? ''
+              : `<p class="ask">Put the letters in order: <span class="let">${[...Q.mix].map((c) => (c === ' ' ? '<i></i>' : `<span>${esc(c)}</span>`)).join('')}</span></p>`;
+          el.innerHTML =
+            BG[Q.lv] +
+            head(Q.who, Q.steal ? 'Cướp lượt, đúng được 1 bước' : `Đúng được ${Q.step} bước`) +
+            `<div class="mid">
+    ${Q.lv === 1 ? `<p class="ask">Which ${posOf(x)} has this meaning?</p><p class="txt">${mean}</p>` : Q.lv === 2 ? `<p class="ask">${x.s ? 'Which word fits the sentence?' : 'Which word has this meaning?'}</p><p class="txt">${gap}</p>` : `${clue}<p class="txt">${gap}</p><div class="boxes" style="--n:${x.w.length}"><div id="bx" style="display:contents">${boxes()}</div>${ask ? `<input id="ans" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Gõ câu trả lời">` : ''}</div>`}
+    ${Q.opts.length ? `<div class="opts">${Q.opts.map((o, i) => `<button data-a="opt" data-v="${i}" class="${Q.out.includes(i) ? 'no' : ''}" ${!ask || Q.out.includes(i) ? 'disabled' : ''}><i>${'ABCD'[i]}</i>${esc(o)}</button>`).join('')}</div>` : ''}</div>
+    <div class="bar">${
+      Q.phase === 'steal'
+        ? `<p>Chưa đúng. Đội nào cướp lượt?</p>${S.T.map((t, i) => (i === Q.first ? '' : `<button class="who" data-a="steal" data-v="${i}">${spr(t.a)}${esc(t.name)}</button>`)).join('')}<button data-a="none">Không đội nào</button>`
+        : (Q.lv === 3
+            ? `<button class="go" data-a="check">Kiểm tra</button><button data-a="oral" data-v="1">Nói đúng</button><button data-a="oral" data-v="0">Nói sai</button>${!Q.steal && Q.hint < 2 ? `<button data-a="hint">Gợi ý 2 chữ đầu, còn ${S.T[Q.first].x2 ? 4 : 2} bước</button>` : ''}`
+            : `<button data-a="none">Hiện đáp án</button>`) +
+          (Q.steal ? '' : `<button data-a="swap">Đổi câu khác</button>`)
+    }</div>`;
+          if (Q.lv === 3 && ask) {
+            const n = $('ans');
+            n.value = Q.val;
+            n.focus({ preventScroll: true });
+            n.oninput = () => {
+              Q.val = letters(n.value).slice(0, letters(x.w).length);
+              n.value = Q.val;
+              $('bx').innerHTML = boxes();
+            };
+          }
+          clock();
+        };
+        const reveal = (x, el) => {
+          const w = Q.win,
+            t = w == null ? '' : esc(S.T[w].name);
+
+          el.innerHTML =
+            BG[Q.lv] +
+            head(
+              w ?? Q.first,
+              w == null
+                ? S.cls
+                  ? `Còn được sai ${S.lives} câu`
+                  : 'Chưa có đội trả lời đúng'
+                : `${Q.steal ? 'Cướp lượt thành công' : 'Chính xác'}, tiến ${Q.gain} bước`,
+              false,
+            ) +
+            `<div class="mid"><div><p class="word">${esc(x.w)}</p><p class="mean">${posOf(x)}: ${esc(x.vi)}</p></div>${x.s ? `<p class="ex">${full(x, 'mark')}</p>` : ''}${x.def ? `<p class="tr">${esc(x.def)}</p>` : ''}</div>
+  <div class="bar"><button class="go" data-a="next" id="nx">Tiếp tục</button>${voice() ? `<button data-a="say">Nghe phát âm</button>` : ''}</div>`;
+          $('nx').focus();
+        };
+        const clock = () => {
+          const c = $('clock'),
+            o = K || Q;
+          if (!c || !o) return;
+          if (!o.max) {
+            c.className = 'off';
+            c.textContent = '∞';
+            return;
+          }
+          const s = Math.ceil(o.left / 1000);
+          c.textContent = o.pause ? 'II' : s;
+          c.style.setProperty('--p', (o.left / o.max) * 100 + '%');
+          c.className = s <= 5 ? 'low' : '';
+        };
+        setInterval(() => {
+          const now = performance.now(),
+            d = Math.min(400, now - last);
+          last = now;
+          const o = K?.phase === 'run' ? K : Q?.phase === 'ask' && !Q.lock ? Q : null;
+          if (!o || !o.max || !o.left || o.pause || $('dlg').open) return;
+          const a = Math.ceil(o.left / 1000);
+          o.left = Math.max(0, o.left - d);
+          const b = Math.ceil(o.left / 1000);
+          if (a !== b && b <= 5 && b > 0) sfx.tick();
+          clock();
+          if (!o.left) o === K ? talkEnd() : judge(false);
+        }, 100);
+        const done = (win) => {
+          S.T[Q.first].x2 = false;
+          Q.phase = 'done';
+          Q.win = win;
+          if (!S.used.includes(Q.i)) S.used.push(Q.i);
+          paint();
+        };
+        const judge = (ok) => {
+          if (!Q || Q.phase !== 'ask' || Q.lock) return;
+          const t = S.T[Q.who];
+          if (ok) {
+            t.ok++;
+            Q.gain = Q.steal ? 1 : Q.step;
+            sfx.ok();
+            Q.lock = true;
+            const b = document.querySelectorAll('#q .opts button')[Q.opts.indexOf(WORDS[Q.i].w)];
+            if (b) b.className = 'yes';
+            const me = Q;
+            return setTimeout(
+              () => {
+                if (Q === me) done(Q.who);
+              },
+              b ? 800 : 250,
+            );
+          }
+          sfx.bad();
+          t.no++;
+          if (!S.miss.includes(Q.i)) S.miss.push(Q.i);
+          if (S.cls) S.lives--;
+          if (!Q.steal && S.n > 1) {
+            Q.phase = 'steal';
+            Q.val = '';
+            paint();
+          } else done(null);
+        };
+        const advance = () => {
+          if (S.cls) return S.T[0].pos >= S.len || S.lives <= 0 ? finish() : board();
+          const up = (i) => S.T[i].pos >= S.len;
+          if (S.extra != null) {
+            const e = S.extra;
+            S.extra = null;
+            if (!up(e)) {
+              S.back ??= S.turn;
+              S.turn = e;
+              return board();
+            }
+          }
+          let t = S.back ?? S.turn;
+          S.back = null;
+          const any = S.T.some((_, i) => up(i)),
+            rest = [];
+          for (;;) {
+            if (++t >= S.n) {
+              t = 0;
+              if (any) return finish();
+            }
+            if (up(t)) continue;
+            if (S.T[t].skip) {
+              S.T[t].skip = false;
+              rest.push(S.T[t].name);
+              continue;
+            }
+            break;
+          }
+          S.turn = t;
+          board();
+          if (rest.length) toast(`${rest.join(', ')} nghỉ lượt này.`);
+        };
+        const card = (k, p, btn) => {
+          const [bg, h] = SPEC[k];
+          $('card').hidden = false;
+          $('card').innerHTML =
+            `<div style="--bg:${bg};--fg:${bg === V ? '#fff' : '#0b2b38'}"><svg aria-hidden="true"><use href="#i-${k}"/></svg><h2>${h}</h2><p>${p}</p><div class="row">${btn}</div></div>`;
+          $('card').querySelector('button').focus();
+        };
+        const land = (who) => {
+          chips();
+          const k = S.map[S.T[who].pos];
+          if (!k) return advance();
+          const d =
+            {
+              boat: 2,
+              camel: 2,
+              storm: -2,
+              plus: (1 + Math.random() * 3) | 0,
+              minus: -((1 + Math.random() * 3) | 0),
+            }[k] ?? 0;
+          S.sp = { who, k, d };
+          const p = SPEC[k][2]
+              .replace('#', () => esc(S.T[who].name))
+              .replace('@', Math.abs(d))
+              .replace('~', S.T[who].pos),
+            bad = ['minus', 'storm', 'skip'].includes(k);
+          bad ? sfx.storm() : sfx.ok();
+          if (k === 'swap' || k === 'take') {
+            const to = S.T.map((t, i) => i).filter(
+              (i) =>
+                i !== who &&
+                S.T[i].pos < S.len &&
+                (k === 'swap' ? S.T[i].pos !== S.T[who].pos : S.T[i].pos > 0),
+            );
+            return card(
+              k,
+              to.length ? p : `${esc(S.T[who].name)} chưa có đội nào để chọn.`,
+              to
+                .map(
+                  (i) =>
+                    `<button class="who" data-a="pick" data-v="${i}">${spr(S.T[i].a)}${esc(S.T[i].name)}, bước ${S.T[i].pos}</button>`,
+                )
+                .join('') +
+                `<button class="no" data-a="pick" data-v="-1">${to.length ? 'Không chọn' : 'Đi tiếp'}</button>`,
+            );
+          }
+          card(
+            k,
+            p,
+            `<button class="go" data-a="${k === 'talk' ? 'talk' : 'bonus'}">${k === 'talk' ? 'Bắt đầu 10 giây' : 'Đi tiếp'}</button>`,
+          );
+        };
+
+        /* thử thách phát âm */
+        const talkPaint = () => {
+          const el = $('q'),
+            x = WORDS[K.i],
+            run = K.phase === 'run';
+          el.hidden = false;
+          el.className = 'ov lv2';
+          $('card').hidden = true;
+          el.innerHTML =
+            BG[2] +
+            head(
+              K.who,
+              run
+                ? 'Thử thách phát âm, đúng được 2 bước'
+                : K.ok
+                  ? 'Phát âm đúng, tiến 2 bước'
+                  : 'Chưa phát âm đúng',
+              run,
+            ) +
+            (run
+              ? `<div class="mid"><p class="ask" id="say">Say this ${posOf(x)} correctly.</p><p class="word">${esc(x.w)}</p></div><div class="bar"><button class="go" data-a="said" data-v="1">Đọc đúng</button><button data-a="said" data-v="0">Chưa đúng</button><button data-a="other">Đổi từ khác</button></div>`
+              : `<div class="mid"><p class="word">${esc(x.w)}</p>${x.ipa ? `<p class="ipa">/${esc(x.ipa)}/</p>` : ''}<p class="mean">${posOf(x)}: ${esc(x.vi)}</p></div><div class="bar"><button class="go" data-a="talkok" id="nx">Tiếp tục</button>${voice() ? `<button data-a="say">Nghe phát âm</button>` : ''}</div>`);
+          $('nx')?.focus();
+          clock();
+        };
+        const talkNew = (who) => {
+          const l = live().map((x) => WORDS.indexOf(x));
+          let p = l.filter((i) => !S.said.includes(i));
+          if (!p.length) {
+            S.said = [];
+            p = l;
+          }
+          const i = p[(Math.random() * p.length) | 0];
+          S.said.push(i);
+          K = { who, i, left: 10000, max: 10000, phase: 'run' };
+          talkPaint();
+        };
+        const talkEnd = () => {
+          sfx.bad();
+          $('say').textContent = 'Hết giờ! Đội đã đọc đúng chưa?';
+        };
+
+        /* tổng kết */
+        const finish = () => {
+          S.over = true;
+          saved = null;
+          store();
+          view('end');
+          $('top').hidden = $('dock').hidden = true;
+          $('q').hidden = $('card').hidden = true;
+          const r = S.T.map((t) => ({
+              ...t,
+              rank: 1 + S.T.filter((o) => o.pos > t.pos).length,
+            })).sort((a, b) => b.pos - a.pos),
+            top = r.filter((t) => t.rank === 1),
+            up = top[0].pos >= S.len;
+          const names = top.map((t) => esc(t.name)).join(' và '),
+            h = S.cls
+              ? up
+                ? 'Cả lớp đã lên tới đỉnh!'
+                : `Cả lớp dừng ở bước ${top[0].pos}`
+              : top.length === S.n
+                ? 'Các đội hòa nhau'
+                : up
+                  ? `${names} chinh phục đỉnh núi!`
+                  : `${names} dẫn đầu`;
+          const p3 = r.slice(0, 3),
+            ord = p3.length === 3 ? [p3[1], p3[0], p3[2]] : p3,
+            miss = S.miss.map((i) => WORDS[i]);
+          $('end').innerHTML =
+            `<h1>${h}</h1><div id="pod">${ord.map((t) => `<div class="r${t.rank}">${spr(t.a)}<b style="height:${[0, 190, 150, 116][t.rank]}px">${S.cls ? '' : `<small>Hạng ${t.rank}</small>`}${esc(t.name)}<small>Bước ${t.pos}/${S.len}</small></b></div>`).join('')}</div>
+  <div class="low"><div class="row"><button class="go" data-a="again">Chơi ván mới</button><button data-a="back">Quay lại ván này</button><button data-a="setup">Về màn hình cài đặt</button></div>
+  <ol>${r.map((t) => `<li>${spr(t.a)}${esc(t.name)}<span>${t.ok} câu đúng, ${t.no} câu sai</span></li>`).join('')}</ol>
+  <h2 style="font-size:32px">Từ cần ôn lại</h2>${miss.length ? `<div class="rev">${miss.map(card2).join('')}</div>` : '<p>Không có từ nào bị trả lời sai trong ván này.</p>'}</div>`;
+          $('end').scrollTop = 0;
+          sfx.win();
+          if (up && !calm)
+            for (let i = 0; i < 60; i++) {
+              const c = document.createElement('i');
+              c.className = 'cf';
+              c.style.cssText = `left:${Math.random() * 100}vw;background:${['#ff5a4e', '#ffd23f', '#fff', '#2ba84a', '#8a5be0'][i % 5]};animation-delay:${Math.random() * 1.6}s`;
+              document.body.append(c);
+              setTimeout(() => c.remove(), 5400);
+            }
+        };
+        const full = (x, el = 'strong') => {
+          if (!x.s) return esc(x.def);
+          const w = x.s[0] ? x.w : x.w[0].toUpperCase() + x.w.slice(1);
+          return x.s.map(esc).join(`<${el}>${esc(w)}</${el}>`);
+        };
+        const card2 = (x) =>
+          `<article><b>${esc(x.w)}</b> <em>${tag(x)}</em> ${esc(x.vi)}<br>${full(x)}</article>`;
+
+        /* hộp thoại */
+        const words = () => {
+          const lock = S && !S.over,
+            y = $('dlg').scrollTop;
+          $('dlg').innerHTML =
+            `<div class="hd"><h2>${lock ? 'Danh sách từ' : `Chọn từ: ${live().length}/${WORDS.filter(inUnits).length}`}</h2><button data-a="close">Đóng</button></div><div class="bd">${DECKS.map(
+              (d, gi) => {
+                if (!cfg.units.includes(d.id)) return '';
+                const ws = WORDS.filter((x) => x.g === gi),
+                  n = ws.filter((x) => !cfg.off.includes(key(x))).length;
+                return `<div class="gh2"><h3>${esc(deckName(d))}</h3>${lock ? '' : `<button data-a="grp" data-v="${gi},1" ${n === ws.length ? 'disabled' : ''}>Chọn hết</button><button data-a="grp" data-v="${gi},0" ${n ? '' : 'disabled'}>Bỏ chọn</button>`}</div><div class="wl">${ws.map((x) => `<label>${lock ? '<span></span>' : `<input type="checkbox" data-k="${esc(key(x))}" ${cfg.off.includes(key(x)) ? '' : 'checked'}>`}<span><b>${esc(x.w)}</b> ${tag(x)} ${esc(x.vi)}<small>${full(x)}</small></span></label>`).join('')}</div>`;
+              },
+            ).join('')}</div>`;
+          if (!$('dlg').open) $('dlg').showModal();
+          $('dlg').scrollTop = y;
+        };
+        const rules = () => {
+          $('dlg').innerHTML =
+            `<div class="hd"><h2>Luật chơi</h2><button data-a="close">Đóng</button></div><div class="bd" style="font-size:20px"><p>1. Đến lượt, đội chọn câu 1, 2 hoặc 3 bước. Câu càng khó, đi càng xa.</p><p>2. Đội trả lời miệng, giáo viên bấm đáp án. Với câu 3 bước, giáo viên gõ từ học sinh đánh vần, hoặc bấm "Nói đúng", "Nói sai".</p><p>3. Trả lời sai hoặc hết giờ thì đội khác được cướp lượt. Cướp đúng được 1 bước.</p><p>4. Số bước chính là điểm. Dừng ở ô đặc biệt sau khi trả lời đúng thì đội nhận hiệu ứng của ô đó. Vị trí các ô thay đổi mỗi ván.</p><p>5. Khi có đội tới đỉnh, các đội còn lại chơi nốt lượt trong vòng đó rồi xếp hạng.</p><p>Phím tắt: 1, 2, 3 chọn mức câu hỏi; A, B, C, D chọn đáp án; Enter đi tiếp; bấm vào đồng hồ để tạm dừng.</p><h3 style="font-size:24px">Ô đặc biệt</h3><div class="leg">${Object.entries(
+              SPEC,
+            )
+              .filter(([k]) =>
+                (S ? S.cls : cfg.n === 1) ? !'swap take again skip'.includes(k) : k !== 'heart',
+              )
+              .map(
+                ([k, s]) =>
+                  `<div><i style="background:${s[0]}"><svg aria-hidden="true"><use href="#i-${k}"/></svg></i>${s[3]}</div>`,
+              )
+              .join('')}</div></div>`;
+          $('dlg').showModal();
+        };
+
+        const go = async (f) => {
+          if (busy) return;
+          busy = true;
+          try {
+            await f();
+          } finally {
+            busy = false;
+          }
+        };
+        const names = () => {
+          for (let i = 0; i < 6; i++) {
+            const e = $('nm' + i);
+            if (e) cfg.names[i] = e.value.trim() || ANI[i][1];
+          }
+        };
+        const start = () => {
+          names();
+          hist = [];
+          saved = null;
+          const c = cfg.n === 1;
+          S = {
+            units: cfg.units,
+            n: cfg.n,
+            cls: c,
+            lives: 5,
+            len: cfg.len,
+            time: cfg.time,
+            turn: 0,
+            map: plan(),
+            used: [],
+            said: [],
+            miss: [],
+            edit: false,
+            over: false,
+            T: (c ? [ANI[2]] : ANI.slice(0, cfg.n)).map((a, i) => ({
+              a: a[0],
+              name: c ? 'Cả lớp' : cfg.names[i],
+              pos: 0,
+              ok: 0,
+              no: 0,
+            })),
+          };
+          pre = {};
+          drawStops(S.len, S.map);
+          board();
+        };
+        const A = {
+          n: (v) => {
+            names();
+            cfg.n = +v;
+            store();
+            setup();
+          },
+          len: (v) => {
+            names();
+            cfg.len = +v;
+            store();
+            setup();
+          },
+          time: (v) => {
+            names();
+            cfg.time = +v;
+            store();
+            setup();
+          },
+          unit: (v) => {
+            names();
+            const has = cfg.units.includes(v);
+            if (has && cfg.units.length === 1) return toast('Cần chọn ít nhất 1 unit.');
+            cfg.units = has ? cfg.units.filter((u) => u !== v) : [...cfg.units, v];
+            store();
+            setup();
+          },
+          exit: () => {
+            location.href = DATA.exit;
+          },
+          start,
+          again: start,
+          setup: () => {
+            S = null;
+            setup();
+          },
+          resume: () => {
+            S = saved;
+            saved = null;
+            cfg.units = S.units;
+            drawStops(S.len, S.map);
+            board();
+          },
+          back: () => {
+            S.over = false;
+            if (S.cls && S.lives <= 0) S.lives = 1;
+            board();
+          },
+          stop: () => finish(),
+          ask: (v) => {
+            if (busy || Q) return;
+            $('menu').open = false;
+            hist.push(JSON.stringify(S));
+            if (hist.length > 40) hist.shift();
+            Q = make(+v, S.turn);
+            Q.first = S.turn;
+            paint();
+          },
+          opt: (v) => {
+            if (Q.phase !== 'ask' || Q.lock || Q.out.includes(+v)) return;
+            const ok = Q.opts[v] === WORDS[Q.i].w;
+            if (!ok) Q.out.push(+v);
+            judge(ok);
+          },
+          check: () => {
+            const w = letters(WORDS[Q.i].w);
+            if (Q.val.length < w.length) {
+              toast('Chưa gõ đủ chữ cái.');
+              $('ans')?.focus();
+              return;
+            }
+            judge(Q.val === w);
+          },
+          oral: (v) => judge(v === '1'),
+          hint: () => {
+            Q.hint = 2;
+            Q.step = S.T[Q.first].x2 ? 4 : 2;
+            paint();
+          },
+          none: () => {
+            if (Q.lock) return;
+            if (Q.phase === 'ask') {
+              sfx.bad();
+              S.T[Q.who].no++;
+              if (S.cls) S.lives--;
+              if (!S.miss.includes(Q.i)) S.miss.push(Q.i);
+            }
+            done(null);
+          },
+          steal: (v) => {
+            Q.who = +v;
+            Q.steal = true;
+            Q.phase = 'ask';
+            Q.left = Q.max = Q.max && Math.min(Q.max, 20000);
+            paint();
+          },
+          swap: () => {
+            if (Q.lock || Q.phase !== 'ask') return;
+            const o = Q.i,
+              lv = Q.lv;
+            S.used.push(o);
+            Q = make(lv, S.turn);
+            Q.first = S.turn;
+            S.used = S.used.filter((i) => i !== o);
+            paint();
+          },
+          pause: () => {
+            const o = K || Q;
+            o.pause = !o.pause;
+            clock();
+            $('ans')?.focus();
+          },
+          say: () => {
+            try {
+              speechSynthesis.cancel();
+              const u = new SpeechSynthesisUtterance(WORDS[(K || Q).i].w);
+              u.voice = voice();
+              u.lang = u.voice.lang;
+              u.rate = 0.85;
+              speechSynthesis.speak(u);
+            } catch {}
+          },
+          next: () =>
+            go(async () => {
+              const { win, gain } = Q;
+              $('q').hidden = true;
+              Q = null;
+              if (win == null) return advance();
+              await move(win, gain);
+              land(win);
+            }),
+          bonus: () =>
+            go(async () => {
+              const { who, k, d } = S.sp,
+                t = S.T[who];
+              $('card').hidden = true;
+              if (k === 'again') S.extra = who;
+              if (k === 'dbl') t.x2 = true;
+              if (k === 'skip') t.skip = true;
+              if (k === 'heart') S.lives++;
+              if (d) await move(who, d);
+              advance();
+            }),
+          pick: (v) =>
+            go(async () => {
+              const { who, k } = S.sp,
+                i = +v;
+              $('card').hidden = true;
+              if (i >= 0) {
+                const a = S.T[who].pos,
+                  b = S.T[i].pos,
+                  n = Math.min(2, b);
+                await (k === 'swap'
+                  ? Promise.all([move(who, b - a), move(i, a - b)])
+                  : Promise.all([move(i, -n), move(who, n)]));
+              }
+              advance();
+            }),
+          talk: () => talkNew(S.sp.who),
+          other: () => talkNew(K.who),
+          said: (v) => {
+            K.ok = v === '1';
+            K.phase = 'end';
+            K.ok ? sfx.ok() : sfx.bad();
+            talkPaint();
+          },
+          talkok: () =>
+            go(async () => {
+              const { who, ok } = K;
+              K = null;
+              $('q').hidden = true;
+              if (ok) await move(who, 2);
+              advance();
+            }),
+          undo: () => {
+            if (busy || !hist.length) return;
+            S = JSON.parse(hist.pop());
+            board();
+          },
+          edit: () => {
+            S.edit = !S.edit;
+            board();
+          },
+          adj: (v) => {
+            const [i, d] = v.split(',').map(Number);
+            S.T[i].pos = Math.max(0, Math.min(S.len, S.T[i].pos + d));
+            board();
+          },
+          snd: () => {
+            cfg.mute = !cfg.mute;
+            $('bsnd').textContent = cfg.mute ? 'Bật âm thanh' : 'Tắt âm thanh';
+            store();
+          },
+          full: () => {
+            $('menu').open = false;
+            const no = () => toast('Trình duyệt chặn toàn màn hình. Hãy bấm F11.');
+            try {
+              document.fullscreenElement
+                ? document.exitFullscreen()
+                : document.documentElement.requestFullscreen().catch(no);
+            } catch {
+              no();
+            }
+          },
+          words: () => {
+            names();
+            $('menu').open = false;
+            words();
+          },
+          rules: () => {
+            $('menu').open = false;
+            rules();
+          },
+          close: () => $('dlg').close(),
+          grp: (v) => {
+            const [g, on] = v.split(',').map(Number),
+              ks = WORDS.filter((x) => x.g === g).map(key);
+            cfg.off = cfg.off.filter((k) => !ks.includes(k));
+            if (!on) cfg.off.push(...ks);
+            store();
+            words();
+          },
+        };
+        document.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-a]');
+          if (b) A[b.dataset.a](b.dataset.v);
+          else if (!e.target.closest('#menu')) $('menu').open = false;
+        });
+        $('dlg').addEventListener('change', (e) => {
+          const k = e.target.dataset.k;
+          if (!k) return;
+          cfg.off = cfg.off.filter((o) => o !== k);
+          if (!e.target.checked) cfg.off.push(k);
+          store();
+          $('dlg').querySelector('h2').textContent =
+            `Chọn từ: ${live().length}/${WORDS.filter(inUnits).length}`;
+        });
+        $('dlg').addEventListener('close', () => {
+          if (!S) setup();
+        });
+        document.addEventListener('keydown', (e) => {
+          if ($('dlg').open || e.ctrlKey || e.metaKey || e.altKey) return;
+          const k = e.key.toLowerCase();
+          if (Q?.lv === 3 && Q.phase === 'ask') {
+            if (k === 'enter' && e.target.id === 'ans') {
+              e.preventDefault();
+              A.check();
+            }
+            return;
+          }
+          if (Q?.phase === 'ask') {
+            const i = 'abcd'.indexOf(k);
+            if (i >= 0 && k.length === 1) A.opt(i);
+            return;
+          }
+          if (
+            document.body.dataset.v === 'board' &&
+            !Q &&
+            !K &&
+            $('card').hidden &&
+            '123'.includes(k) &&
+            k.length === 1
+          )
+            A.ask(k);
+        });
+        addEventListener('resize', () => {
+          if (!S) view('setup');
+        });
+
+        let o = null;
+        try {
+          o = JSON.parse(localStorage.getItem(KEY));
+        } catch {}
+        /* Mở từ bộ từ nào thì chọn sẵn bộ đó; các cài đặt khác giữ như lần trước. */
+        if (o?.cfg) cfg = { ...cfg, ...o.cfg, units: [DATA.current] };
+        saved = o?.sig === SIG && o.S?.T ? o.S : null;
+        setup();
+      }
+    </script>
+  </body>
+</html>

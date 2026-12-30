@@ -30,6 +30,8 @@ export default [
   route('game-rooms', 'routes/game-rooms.tsx'),
   route('battle/:code', 'routes/battle.$code.tsx'),
   route('faceoff/:slug', 'routes/faceoff.$slug.tsx'),
+  // Team climb: a standalone document (resource route), so the link to it is a full page load.
+  route('climb/:slug', 'routes/climb.$slug.tsx'),
   route('event-materials', 'routes/event-materials.tsx'),
   route('class-materials', 'routes/class-materials.tsx'),
   route('event-previews', 'routes/event-previews.tsx'),

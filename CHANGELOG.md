@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0409 — 2026-12-30
+Vocabulary decks have a new projector game: Team climb, for 1 to 6 teams, mixing any units of a book. Words for English 9 units 7 to 12 are ready to import
+
 ## v0.0408 — 2026-12-30
 Security: wrong Zalo login code guesses sent at the same moment are now counted one by one, so the 5-guess limit holds. All server tests pass again.
 
