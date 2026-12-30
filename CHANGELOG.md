@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0420 — 2026-12-30
+Prepare storage for each class's own student order on the score sheet.
+
 ## v0.0419 — 2026-12-30
 Team climb: the setup panel is 20% smaller, which leaves more room for the map
 
