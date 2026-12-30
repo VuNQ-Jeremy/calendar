@@ -38,6 +38,7 @@ type _ScoreRecordRow = Expect<Extends<Infer<typeof c.ScoreRecordRow>, t.ScoreRec
 type _BehaviorRecordRow = Expect<Extends<Infer<typeof c.BehaviorRecordRow>, t.BehaviorRecordRow>>;
 type _MonthlyRemarkRow = Expect<Extends<Infer<typeof c.MonthlyRemarkRow>, t.MonthlyRemarkRow>>;
 type _AssessmentTypeRow = Expect<Extends<Infer<typeof c.AssessmentTypeRow>, t.AssessmentTypeRow>>;
+type _BehaviorTypeRow = Expect<Extends<Infer<typeof c.BehaviorTypeRow>, t.BehaviorTypeRow>>;
 type _SubjectRow = Expect<Extends<Infer<typeof c.SubjectRow>, t.SubjectRow>>;
 type _RemarkCriterionRow = Expect<
   Extends<Infer<typeof c.RemarkCriterionRow>, t.RemarkCriterionRow>

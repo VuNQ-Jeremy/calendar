@@ -637,6 +637,21 @@ const collections: PathDoc[] = [
     row: c.AssessmentTypeRow,
     entity: 'assessment type',
   }),
+  {
+    path: '/api/behavior-types',
+    routePattern: 'api/behavior-types',
+    tag: 'Config',
+    operations: [
+      {
+        method: 'get',
+        auth: 'staff',
+        summary: 'List behavior types',
+        description:
+          'The school’s behavior types in admin order, with ranking points. Edited on the web only.',
+        responses: { 200: ok(z.array(c.BehaviorTypeRow), 'Every type, inactive ones included.') },
+      },
+    ],
+  },
   ...crudDoc({
     routePattern: 'api/grade-levels/:id?',
     base: '/api/grade-levels',

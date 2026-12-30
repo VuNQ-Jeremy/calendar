@@ -15,6 +15,7 @@ import {
   behaviorPoints,
   behaviorView,
   incidentTypeKeys,
+  offeredTypeKeys,
 } from '../src/lib/assess.js';
 import type { BehaviorRow, ScoreRow } from '../server/services/assessments.js';
 
@@ -314,5 +315,19 @@ describe('behavior type helpers', () => {
       'late',
       'gone',
     ]);
+  });
+
+  it("offers the active types in admin order, plus the record's own type", () => {
+    const off = { ...custom, key: 'off', active: false };
+    const types = [custom, off, DEFAULT_BEHAVIOR_TYPES[0]];
+    expect(offeredTypeKeys(types)).toEqual(['k1', 'late']);
+    expect(offeredTypeKeys(types, 'off')).toEqual(['k1', 'off', 'late']);
+    expect(offeredTypeKeys(types, 'late')).toEqual(['k1', 'late']);
+  });
+
+  it('keeps an own type that is not listed at all, and offers nothing when all are off', () => {
+    expect(offeredTypeKeys([custom], 'gone')).toEqual(['k1', 'gone']);
+    expect(offeredTypeKeys([{ ...custom, active: false }])).toEqual([]);
+    expect(offeredTypeKeys([{ ...custom, active: false }], '')).toEqual([]);
   });
 });

@@ -43,6 +43,7 @@ export const qk = {
   behavior: ['assessments', 'behavior'] as const,
   remarks: ['assessments', 'remarks'] as const,
   remarkCriteria: ['assessments', 'remarkCriteria'] as const,
+  behaviorTypes: ['assessments', 'behaviorTypes'] as const,
   materials: ['materials'] as const,
   /** The calendar theme (`--cal-bg` and friends), from /api/settings/theme. */
   calTheme: ['calTheme'] as const,

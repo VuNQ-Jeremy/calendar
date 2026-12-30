@@ -168,6 +168,7 @@ All support `GET` (list), `POST` (create), `PATCH` (update), `DELETE` (remove) u
 | `/api/assessments/behavior/:id?` | staff | `BehaviorRecordInput` |
 | `/api/assessments/remarks/:id?` | staff | `MonthlyRemarkInput` — one row per (student, month); POST upserts on that pair. `ratings` is `{ criterionId: 1-5 }`, keyed by `/api/remark-criteria` ids. Rows also carry server-set `staffId` (last author), `createdAt`, `updatedAt`, `sentAt` (last Zalo delivery of the printed slip) — never accepted from the client |
 | `/api/assessment-types/:id?` | **admin** | `AssessmentTypeInput` |
+| `/api/behavior-types` | staff (GET only) | The school's behavior types and ranking points. `BehaviorRecordInput.type` must be the `key` of an active one; otherwise the write answers 400 `unknown_type` or `inactive_type` |
 | `/api/remark-criteria/:id?` | **admin** (GET: staff) | `RemarkCriterionInput` — the monthly report's rating rows; teachers read them to render the remark form |
 | `/api/grade-levels/:id?` | **admin** | `GradeLevelInput` — managed Khối 6..9 list, categorizes questions and tests |
 | `/api/subjects/:id?` | **admin** (GET: staff) | `SubjectInput` — the managed subject list. `ClassInput.subjectId` points here; the legacy free-text `subject` is resolved against it by name |

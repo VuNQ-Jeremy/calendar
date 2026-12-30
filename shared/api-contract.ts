@@ -129,6 +129,20 @@ export const MonthlyRemarkRow = MonthlyRemarkInput.extend({
 }).meta({ id: 'MonthlyRemarkRow' });
 
 export const AssessmentTypeRow = rowOf(AssessmentTypeInput, 'AssessmentTypeRow');
+export const BehaviorTypeRow = z
+  .object({
+    id: z.string(),
+    /** What a behavior record's `type` holds. */
+    key: z.string(),
+    /** Null for a built-in type nobody renamed: show the translated default. */
+    name: Nullable(z.string()),
+    /** Ranking points, signed: below 0 a violation, above 0 praise. */
+    points: z.number(),
+    color: z.string(),
+    active: z.boolean(),
+    sortOrder: z.number().int(),
+  })
+  .meta({ id: 'BehaviorTypeRow' });
 export const SubjectRow = rowOf(SubjectInput, 'SubjectRow');
 export const GradeLevelRow = rowOf(GradeLevelInput, 'GradeLevelRow');
 export const RemarkCriterionRow = rowOf(RemarkCriterionInput, 'RemarkCriterionRow');

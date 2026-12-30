@@ -151,6 +151,7 @@ const ROUTE_FILES = new Map([
   ['api/assessments/remarks/:id?', 'api.assessments.remarks'],
   ['api/assessment-types/reorder', 'api.assessment-types.reorder'],
   ['api/assessment-types/:id?', 'api.assessment-types'],
+  ['api/behavior-types', 'api.behavior-types'],
   ['api/remark-criteria/reorder', 'api.remark-criteria.reorder'],
   ['api/remark-criteria/:id?', 'api.remark-criteria'],
   ['api/grade-levels/reorder', 'api.grade-levels.reorder'],

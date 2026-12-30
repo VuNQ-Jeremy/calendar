@@ -22,6 +22,7 @@ import type {
 } from '@mochi/shared/schemas';
 import type { GardenSettings, GardenSnapshotData, PlantView } from '@mochi/shared/logic/garden';
 import type { StudentFee } from '@mochi/shared/logic/fees';
+import type { BehaviorTypeLike } from '@mochi/shared/logic/assess';
 import type { z } from 'zod';
 
 /**
@@ -63,6 +64,7 @@ export type ScoreRecordRow = Row<z.infer<typeof ScoreRecordInput>>;
 export type BehaviorRecordRow = Row<z.infer<typeof BehaviorRecordInput>> & { points?: number };
 export type MonthlyRemarkRow = Row<z.infer<typeof MonthlyRemarkInput>>;
 export type AssessmentTypeRow = Row<z.infer<typeof AssessmentTypeInput>>;
+export type BehaviorTypeRow = BehaviorTypeLike & { id: string; sortOrder: number };
 export type SubjectRow = Row<z.infer<typeof SubjectInput>>;
 export type RemarkCriterionRow = Row<z.infer<typeof RemarkCriterionInput>>;
 /**

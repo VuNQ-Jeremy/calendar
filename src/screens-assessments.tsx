@@ -12,6 +12,7 @@ import {
   behaviorPoints,
   behaviorView,
   incidentTypeKeys,
+  offeredTypeKeys,
   bucketBehaviorByWeek,
   bucketBehaviorByWeekInMonth,
   scoreColorId,
@@ -585,6 +586,10 @@ function AssessmentsScreen() {
   const praiseCount = studentBehavior.filter((r) => behaviorPoints(r) > 0 && inWindow(r)).length;
   const viewOf = (key: string) => behaviorView(behaviorTypes, key, t);
   const activeTypes = behaviorTypes.filter((ty) => ty.active);
+  const offeredKeys = offeredTypeKeys(
+    behaviorTypes,
+    behavior.find((r) => r.id === behaviorModal?.id)?.type,
+  );
 
   const classById = (id: string | null) => classes.find((c) => c.id === id);
   const typeById = (id: string | null) => types.find((tp) => tp.id === id);
@@ -1206,7 +1211,7 @@ function AssessmentsScreen() {
               </Button>
               <Button
                 variant="primary"
-                disabled={!behaviorModal.type}
+                disabled={!offeredKeys.includes(behaviorModal.type)}
                 onClick={() => saveBehavior(behaviorModal)}
               >
                 {t('save')}
@@ -1223,12 +1228,9 @@ function AssessmentsScreen() {
             <MSelect
               label={t('assess_type')}
               value={behaviorModal.type}
-              hint={behaviorModal.type ? undefined : t('bh_none_active')}
+              hint={offeredKeys.length ? undefined : t('bh_none_active')}
               onChange={(v) => setBehaviorModal((m) => (m ? { ...m, type: v } : m))}
-              // The record's own type stays offered even after an admin turned it off.
-              options={behaviorTypes
-                .filter((ty) => ty.active || ty.key === behaviorModal.type)
-                .map((ty) => ({ value: ty.key, label: viewOf(ty.key).label }))}
+              options={offeredKeys.map((key) => ({ value: key, label: viewOf(key).label }))}
             />
           </div>
           <MSelect

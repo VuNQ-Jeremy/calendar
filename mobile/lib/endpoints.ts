@@ -47,6 +47,7 @@ import type { GardenOutcome } from '@mochi/shared/logic/garden';
 import type { LadderRow } from '@mochi/shared/logic/pvp';
 import type {
   AssessmentTypeRow,
+  BehaviorTypeRow,
   SubjectRow,
   AttendanceRow,
   DashboardResponse,
@@ -182,6 +183,8 @@ export const remarkCriteria = collection<RemarkCriterionRow, RemarkCriterionInpu
 export const assessmentTypes = collection<AssessmentTypeRow, AssessmentTypeInput>(
   '/api/assessment-types',
 );
+/** Read-only: the list is edited on the web /config page. */
+export const listBehaviorTypes = () => apiFetch<BehaviorTypeRow[]>('/api/behavior-types');
 /** The subject list the class editor picks from. Writes are admin (web /config); reads are staff. */
 export const subjects = collection<SubjectRow, SubjectInput>('/api/subjects');
 

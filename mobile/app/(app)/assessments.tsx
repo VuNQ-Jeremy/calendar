@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, View } from 'react-native';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
   ChevronLeft,
@@ -12,14 +12,14 @@ import {
   X,
 } from 'lucide-react-native';
 import {
-  BEHAVIOR_META,
-  BEHAVIOR_TYPES,
-  NEGATIVE_TYPES,
+  behaviorPoints,
+  behaviorView,
   bucketBehaviorByWeek,
   bucketBehaviorByWeekInMonth,
+  incidentTypeKeys,
+  offeredTypeKeys,
   scoreColorId,
   scoreStats,
-  type BehaviorTypeId,
 } from '@mochi/shared/logic/assess';
 import { monthLabel, shiftMonth } from '@mochi/shared/logic/month';
 import { ProgressLineChart, StackedBarChart } from '~/components/Charts';
@@ -27,12 +27,15 @@ import { ChipSelect } from '~/components/ChipSelect';
 import { DateTimeField } from '~/components/DateTimeField';
 import { ScreenHeader } from '~/components/ScreenHeader';
 import { SearchField, matches } from '~/components/SearchField';
+import { behaviorSaveError } from '~/lib/behavior-error';
 import { iso, todayDate } from '~/lib/cal';
 import * as api from '~/lib/endpoints';
 import { useLang, locale } from '~/lib/i18n';
+import { qk } from '~/lib/query';
 import {
   useAssessmentTypes,
   useBehavior,
+  useBehaviorTypes,
   useClasses,
   useInvalidateStaff,
   useRemarkCriteria,
@@ -87,7 +90,7 @@ type Draft =
       kind: 'behavior';
       id?: string;
       date: string;
-      type: BehaviorTypeId;
+      type: string;
       classId: string;
       notes: string;
     };
@@ -96,6 +99,7 @@ export default function Assessments() {
   const th = useTheme();
   const { t, lang } = useLang();
   const invalidate = useInvalidateStaff();
+  const qc = useQueryClient();
 
   const { data: students, isLoading: loadingStudents } = useStudents();
   const { data: classes } = useClasses();
@@ -104,6 +108,7 @@ export default function Assessments() {
   const { data: behavior, isRefetching: rb } = useBehavior();
   const { data: remarks } = useRemarks();
   const { data: remarkCriteria } = useRemarkCriteria();
+  const behaviorTypes = useBehaviorTypes();
 
   const [tab, setTab] = React.useState<'scores' | 'behavior' | 'report'>('scores');
   const [classFilter, setClassFilter] = React.useState('all');
@@ -144,10 +149,21 @@ export default function Assessments() {
   const windowStart = buckets[0]?.key;
   const typeCounts: Record<string, number> = {};
   for (const b of buckets) {
-    for (const ty of NEGATIVE_TYPES) typeCounts[ty] = (typeCounts[ty] ?? 0) + (b.counts[ty] ?? 0);
+    for (const [ty, n] of Object.entries(b.counts)) typeCounts[ty] = (typeCounts[ty] ?? 0) + n;
   }
+  const incidentKeys = incidentTypeKeys(behaviorTypes, typeCounts);
+  const viewOf = (key: string) => behaviorView(behaviorTypes, key, t);
+  const colorBase = (key: string) =>
+    th.category[viewOf(key).color as keyof typeof th.category].base;
+  const activeTypes = behaviorTypes.filter((ty) => ty.active);
+  /** The saved type of the record a behavior draft edits; undefined for a new one. */
+  const ownTypeOf = (id: string | undefined) => behavior?.find((r) => r.id === id)?.type;
+  const offeredKeys = offeredTypeKeys(
+    behaviorTypes,
+    draft?.kind === 'behavior' ? ownTypeOf(draft.id) : undefined,
+  );
   const praiseCount = myBehavior.filter(
-    (r) => r.type === 'praise' && (!windowStart || r.date >= windowStart),
+    (r) => behaviorPoints(r) > 0 && (!windowStart || r.date >= windowStart),
   ).length;
 
   const classOf = (id: string | null | undefined) => classes?.find((c) => c.id === id)?.name;
@@ -177,10 +193,8 @@ export default function Assessments() {
     (r) => r.studentId === activeId && r.date.startsWith(reportMonth),
   );
   const reportStats = scoreStats(reportScores);
-  const reportIncidentTotal = reportBehavior.filter((r) =>
-    NEGATIVE_TYPES.includes(r.type as BehaviorTypeId),
-  ).length;
-  const reportPraise = reportBehavior.filter((r) => r.type === 'praise').length;
+  const reportIncidentTotal = reportBehavior.filter((r) => behaviorPoints(r) < 0).length;
+  const reportPraise = reportBehavior.filter((r) => behaviorPoints(r) > 0).length;
   const existingRemark = (remarks ?? []).find(
     (r) => r.studentId === activeId && r.month === reportMonth,
   );
@@ -237,6 +251,20 @@ export default function Assessments() {
     onSuccess: () => {
       setDraft(null);
       void invalidate();
+    },
+    onError: (e, d) => {
+      const { messageKey, refused } = behaviorSaveError(e);
+      Alert.alert(t('err_generic_title'), t(messageKey));
+      if (!refused) return;
+      // Turned off or removed while the form was open: refetch the list and unpick it. An edit
+      // goes back to the record's own type, which stays allowed.
+      void qc.invalidateQueries({ queryKey: qk.behaviorTypes });
+      // Only the type, and only on the form that was submitted: it may have been closed or edited.
+      setDraft((cur) =>
+        cur?.kind === 'behavior' && cur.id === d.id && cur.type === d.type
+          ? { ...cur, type: ownTypeOf(d.id) ?? '' }
+          : cur,
+      );
     },
   });
 
@@ -443,7 +471,7 @@ export default function Assessments() {
                 setDraft({
                   kind: 'behavior',
                   date: today,
-                  type: 'late',
+                  type: activeTypes[0]?.key ?? '',
                   classId: defaultClassId(),
                   notes: '',
                 })
@@ -457,6 +485,7 @@ export default function Assessments() {
                 draft={draft}
                 setDraft={setDraft}
                 classes={(classes ?? []).map((c) => ({ value: c.id, label: c.name }))}
+                types={offeredKeys.map((key) => ({ value: key, label: viewOf(key).label }))}
                 busy={saveBehavior.isPending}
                 onCancel={() => setDraft(null)}
                 onSave={() => saveBehavior.mutate(draft)}
@@ -464,13 +493,16 @@ export default function Assessments() {
             ) : null}
 
             <View style={{ flexDirection: 'row', gap: th.spacing[2], flexWrap: 'wrap' }}>
-              <CountTile n={typeCounts.late ?? 0} label={t('bh_late')} color="orange" />
-              <CountTile n={typeCounts.absent ?? 0} label={t('bh_absent')} color="rose" />
-              <CountTile
-                n={typeCounts.missing_homework ?? 0}
-                label={t('bh_missing_homework')}
-                color="violet"
-              />
+              {['late', 'absent', 'missing_homework']
+                .filter((key) => behaviorTypes.some((ty) => ty.key === key))
+                .map((key) => (
+                  <CountTile
+                    key={key}
+                    n={typeCounts[key] ?? 0}
+                    label={viewOf(key).label}
+                    color={viewOf(key).color}
+                  />
+                ))}
               <CountTile n={praiseCount} label={t('assess_praise_count')} color="green" />
             </View>
 
@@ -480,15 +512,15 @@ export default function Assessments() {
                 buckets={buckets.map((b) => ({
                   key: b.key,
                   label: fmtWeek(b.key),
-                  segments: NEGATIVE_TYPES.map((ty) => ({
+                  segments: incidentKeys.map((ty) => ({
                     type: ty,
                     count: b.counts[ty] ?? 0,
-                    color: th.category[BEHAVIOR_META[ty].color as keyof typeof th.category].base,
+                    color: colorBase(ty),
                   })),
                 }))}
               />
               <View style={{ flexDirection: 'row', gap: th.spacing[3], flexWrap: 'wrap' }}>
-                {NEGATIVE_TYPES.map((ty) => (
+                {incidentKeys.map((ty) => (
                   <View
                     key={ty}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: th.spacing[1] }}
@@ -498,13 +530,10 @@ export default function Assessments() {
                         width: 10,
                         height: 10,
                         borderRadius: 3,
-                        backgroundColor:
-                          th.category[BEHAVIOR_META[ty].color as keyof typeof th.category].base,
+                        backgroundColor: colorBase(ty),
                       }}
                     />
-                    <Muted style={{ fontSize: th.text.xs.fontSize }}>
-                      {t(BEHAVIOR_META[ty].tk)}
-                    </Muted>
+                    <Muted style={{ fontSize: th.text.xs.fontSize }}>{viewOf(ty).label}</Muted>
                   </View>
                 ))}
               </View>
@@ -515,6 +544,7 @@ export default function Assessments() {
                 <BehaviorCard
                   key={r.id}
                   row={r}
+                  view={viewOf(r.type)}
                   className={classOf(r.classId)}
                   dateLabel={fmtShort(r.date)}
                   onEdit={() =>
@@ -522,7 +552,7 @@ export default function Assessments() {
                       kind: 'behavior',
                       id: r.id,
                       date: r.date,
-                      type: r.type as BehaviorTypeId,
+                      type: r.type,
                       classId: r.classId ?? '',
                       notes: r.notes ?? '',
                     })
@@ -778,12 +808,14 @@ function ScoreCard({
 
 function BehaviorCard({
   row,
+  view,
   className,
   dateLabel,
   onEdit,
   onDelete,
 }: {
   row: BehaviorRecordRow;
+  view: { label: string; color: string };
   className?: string;
   dateLabel: string;
   onEdit: () => void;
@@ -791,14 +823,13 @@ function BehaviorCard({
 }) {
   const th = useTheme();
   const { t } = useLang();
-  const meta = BEHAVIOR_META[row.type as BehaviorTypeId] ?? BEHAVIOR_META.other;
 
   return (
     <Card flat style={{ padding: th.spacing[4], gap: th.spacing[2] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: th.spacing[3] }}>
         <View style={{ flex: 1, minWidth: 0, gap: th.spacing[1] }}>
           <View style={{ flexDirection: 'row', gap: th.spacing[1], flexWrap: 'wrap' }}>
-            <Tag color={meta.color}>{t(meta.tk)}</Tag>
+            <Tag color={view.color}>{view.label}</Tag>
             {className ? <Tag>{className}</Tag> : null}
           </View>
           <Muted>{dateLabel}</Muted>
@@ -892,6 +923,7 @@ function BehaviorForm({
   draft,
   setDraft,
   classes,
+  types,
   busy,
   onCancel,
   onSave,
@@ -899,12 +931,15 @@ function BehaviorForm({
   draft: Extract<Draft, { kind: 'behavior' }>;
   setDraft: (d: Draft) => void;
   classes: { value: string; label: string }[];
+  types: { value: string; label: string }[];
   busy: boolean;
   onCancel: () => void;
   onSave: () => void;
 }) {
   const th = useTheme();
   const { t } = useLang();
+  // A type that stopped being offered while the form was open counts as not picked.
+  const picked = types.some((ty) => ty.value === draft.type);
 
   return (
     <Card style={{ gap: th.spacing[4] }}>
@@ -919,9 +954,10 @@ function BehaviorForm({
       <ChipSelect
         label={t('assess_type')}
         value={draft.type}
-        onChange={(v) => setDraft({ ...draft, type: v as BehaviorTypeId })}
-        options={BEHAVIOR_TYPES.map((ty) => ({ value: ty, label: t(BEHAVIOR_META[ty].tk) }))}
+        onChange={(v) => setDraft({ ...draft, type: v })}
+        options={types}
       />
+      {types.length ? null : <Muted>{t('bh_none_active')}</Muted>}
       <ChipSelect
         label={t('class')}
         value={draft.classId}
@@ -941,7 +977,7 @@ function BehaviorForm({
         <Button variant="secondary" style={{ flex: 1 }} onPress={onCancel}>
           {t('cancel')}
         </Button>
-        <Button style={{ flex: 1 }} loading={busy} onPress={onSave}>
+        <Button style={{ flex: 1 }} disabled={!picked} loading={busy} onPress={onSave}>
           {t('save')}
         </Button>
       </View>

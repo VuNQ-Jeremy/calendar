@@ -22,17 +22,6 @@ export const BEHAVIOR_TYPES = [
 ] as const;
 export type BehaviorTypeId = (typeof BEHAVIOR_TYPES)[number];
 
-/** Incident chart shows only negative types; praise renders as a positive stat instead. */
-export const NEGATIVE_TYPES: BehaviorTypeId[] = [
-  'late',
-  'absent',
-  'missing_homework',
-  'missing_practice',
-  'no_review',
-  'disruptive',
-  'other',
-];
-
 /**
  * Built-in defaults: tk = i18n key; color = a ColorId understood by `colorOf()` (web) and
  * `theme.category` (mobile); points = the starting ranking points. Each school's real list lives in
@@ -99,6 +88,16 @@ export function behaviorView(
     label: row?.name ?? t(base?.tk ?? 'bh_other'),
     color: row?.color ?? base?.color ?? 'blue',
   };
+}
+
+/**
+ * Keys a picker offers, in the admin's order: every active type, plus the edited record's own type
+ * (`ownKey`, undefined for a new record) even if it is turned off or missing from the list. A
+ * selection outside these cannot be saved.
+ */
+export function offeredTypeKeys(types: BehaviorTypeLike[], ownKey?: string): string[] {
+  const keys = types.filter((ty) => ty.active || ty.key === ownKey).map((ty) => ty.key);
+  return ownKey && !keys.includes(ownKey) ? [...keys, ownKey] : keys;
 }
 
 /** Keys with at least one incident, in the admin's order; keys no longer listed come last. */

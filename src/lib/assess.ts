@@ -16,7 +16,7 @@ export {
   behaviorPoints,
   behaviorView,
   incidentTypeKeys,
-  NEGATIVE_TYPES,
+  offeredTypeKeys,
   SCORE_BANDS,
   bucketBehaviorByWeek,
   bucketBehaviorByWeekInMonth,

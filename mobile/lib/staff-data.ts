@@ -12,6 +12,7 @@ import type {
   ThemeRow,
 } from './types';
 import type { EventInput, MaterialInput } from '@mochi/shared/schemas';
+import { DEFAULT_BEHAVIOR_TYPES, type BehaviorTypeLike } from '@mochi/shared/logic/assess';
 
 /**
  * The staff screens' reads and writes, in one place.
@@ -52,6 +53,12 @@ export function useAssessmentTypes() {
 
 export function useSubjects() {
   return useQuery({ queryKey: qk.subjects, queryFn: api.subjects.list });
+}
+
+/** Never undefined: a failed request must not leave a teacher unable to log anything. */
+export function useBehaviorTypes(): BehaviorTypeLike[] {
+  const { data } = useQuery({ queryKey: qk.behaviorTypes, queryFn: api.listBehaviorTypes });
+  return data ?? DEFAULT_BEHAVIOR_TYPES;
 }
 
 // ---- Phase 5 reads: the rest of People, Assessments and Feedback ----
