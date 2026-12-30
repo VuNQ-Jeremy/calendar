@@ -6,8 +6,11 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
-## v0.0398 — 2026-12-30
+## v0.0400 — 2026-12-30
 Homework typed on Next session is no longer lost while the form loads and shows on check-in straight away; the battle ladder is up to date after a game; pages opened from the cache pick up late refreshes.
+
+## v0.0398 — 2026-12-30
+Implementation plan: admin-managed behavior types with points per type (no app change yet)
 
 ## v0.0397 — 2026-12-29
 Confirm popups: Enter now presses the confirm button and Esc cancels, everywhere in the web app.
