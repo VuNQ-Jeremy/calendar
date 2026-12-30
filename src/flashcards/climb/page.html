@@ -1402,10 +1402,13 @@
 
     <script>
       {
-        /* Dữ liệu do app/routes/climb.$slug.tsx chèn vào: các bộ từ cùng sách, xem shared/logic/climb.ts */
+        /* Dữ liệu do app/routes/climb.$slug.tsx chèn vào: tên và số từ của các bộ cùng sách. Từ được tải khi chọn bộ. */
         const DATA = /*CLIMB_DATA*/ null;
-        const DECKS = DATA.decks,
-          WORDS = DECKS.flatMap((d, g) => d.words.map((x) => ({ ...x, g })));
+        const DECKS = DATA.decks;
+        /* Mỗi bộ có sẵn một khoảng chỗ trong WORDS, nên vị trí của từ không phụ thuộc thứ tự tải. Chỗ chưa tải để trống. */
+        let slots = 0;
+        const BASE = DECKS.map((d) => (slots += d.count) - d.count),
+          WORDS = new Array(slots);
         const deckName = (d) => (d.no == null ? d.name : `Unit ${d.no}: ${d.name}`);
         const $ = (id) => document.getElementById(id),
           esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
@@ -1500,17 +1503,61 @@
           K = null,
           hist = [],
           saved = null,
+          savedIds = '',
           busy = false,
           last = 0;
 
-        /* Lưu và khôi phục. Ván đang chơi trỏ tới từ theo vị trí, nên SIG đổi (sách thêm, bớt từ) thì bỏ ván cũ. */
+        /* Tải từ của các bộ đang chọn, lần lượt từng bộ để mỗi yêu cầu đều nhẹ cho máy chủ. */
+        const loads = {};
+        const loaded = (units) => units.every((u) => loads[u] === 'ok');
+        let queue = Promise.resolve();
+        const fetchDeck = async (id) => {
+          const r = await fetch('/climb?words=' + encodeURIComponent(id), {
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!r.ok || r.redirected) throw new Error('HTTP ' + r.status);
+          const g = DECKS.findIndex((d) => d.id === id);
+          (await r.json())
+            .slice(0, DECKS[g].count)
+            .forEach((x, i) => (WORDS[BASE[g] + i] = { ...x, g }));
+        };
+        const need = (units) => {
+          for (const id of units) {
+            if (loads[id] === 'ok' || loads[id] === 'wait') continue;
+            loads[id] = 'wait';
+            queue = queue.then(async () => {
+              if (!cfg.units.includes(id)) return void delete loads[id];
+              try {
+                await fetchDeck(id).catch(() =>
+                  new Promise((f) => setTimeout(f, 1000)).then(() => fetchDeck(id)),
+                );
+                loads[id] = 'ok';
+              } catch {
+                loads[id] = 'bad';
+              }
+              if (!S) wordsUi();
+            });
+          }
+          return queue;
+        };
+
+        /* Lưu và khôi phục. Ván đang chơi trỏ tới từ theo vị trí, nên SIG đổi (sách thêm, bớt từ) hoặc từ trong bộ đổi (ids) thì bỏ ván cũ. */
         const KEY = 'mochi-climb:' + DATA.book,
-          SIG = WORDS.map((x) => x.id).join();
+          SIG = DECKS.map((d) => d.id + ':' + d.count).join();
+        const idsOf = (units) =>
+          WORDS.filter((x) => units.includes(DECKS[x.g].id))
+            .map((x) => x.id)
+            .join();
         const store = () => {
           try {
             localStorage.setItem(
               KEY,
-              JSON.stringify({ cfg, sig: SIG, S: S && !S.over ? S : null }),
+              JSON.stringify({
+                cfg,
+                sig: SIG,
+                S: S && !S.over ? S : null,
+                ids: S && !S.over ? idsOf(S.units) : '',
+              }),
             );
           } catch {}
         };
@@ -1771,9 +1818,22 @@
         const inUnits = (x) => cfg.units.includes(DECKS[x.g].id),
           live = () => WORDS.filter((x) => inUnits(x) && !cfg.off.includes(key(x)));
 
+        /* Phần phụ thuộc vào từ đã tải. Vẽ riêng để tải xong không làm mất tên đội đang gõ. */
+        const wordsUi = () => {
+          const ok = loaded(cfg.units),
+            on = live().length,
+            bad = cfg.units.some((u) => loads[u] === 'bad'),
+            done = cfg.units.filter((u) => loads[u] === 'ok').length;
+          $('wsec').innerHTML = ok
+            ? `<h2>Từ vựng: đang dùng ${on} trong ${WORDS.filter(inUnits).length} mục từ</h2><button data-a="words">Xem và chọn từ</button>`
+            : bad
+              ? `<h2>Chưa tải được từ vựng</h2><button data-a="reload">Tải lại</button>`
+              : `<h2>Đang tải từ vựng${cfg.units.length > 1 ? `: ${done}/${cfg.units.length} unit` : '...'}</h2>`;
+          $('go').disabled = !ok || on < 4;
+          $('few').hidden = !ok || on >= 4;
+        };
         const setup = () => {
           view('setup');
-          const on = live().length;
           $('setup').innerHTML =
             `<div><h1>Chinh phục kỳ quan</h1><p>Trả lời đúng câu hỏi từ vựng để leo lên đỉnh núi.</p></div>
   ${
@@ -1832,8 +1892,10 @@
     ],
     cfg.time,
   )}</div>
-  <div><h2>Từ vựng: đang dùng ${on} trong ${WORDS.filter(inUnits).length} mục từ</h2><button data-a="words">Xem và chọn từ</button></div>
-  <div class="act"><button class="go" data-a="start" ${on < 4 ? 'disabled' : ''}>Bắt đầu</button>${saved ? `<button data-a="resume">Chơi tiếp ván trước</button>` : ''}<button data-a="rules">Luật chơi</button><button data-a="full">Toàn màn hình</button><button data-a="exit">Về bộ từ vựng</button></div>${on < 4 ? '<p>Cần chọn ít nhất 4 từ.</p>' : ''}`;
+  <div id="wsec" aria-live="polite"></div>
+  <div class="act"><button class="go" id="go" data-a="start" disabled>Bắt đầu</button>${saved ? `<button data-a="resume">Chơi tiếp ván trước</button>` : ''}<button data-a="rules">Luật chơi</button><button data-a="full">Toàn màn hình</button><button data-a="exit">Về bộ từ vựng</button></div><p id="few" hidden>Cần chọn ít nhất 4 từ.</p>`;
+          need(cfg.units.filter((u) => loads[u] !== 'bad'));
+          wordsUi();
           drawStops(cfg.len, plan());
           const f =
             innerWidth > 860
@@ -2363,9 +2425,24 @@
             S = null;
             setup();
           },
-          resume: () => {
-            S = saved;
+          reload: () => {
+            need(cfg.units);
+            wordsUi();
+          },
+          resume: async () => {
+            const s = saved;
+            names();
+            cfg.units = s.units;
+            setup();
+            await need(s.units);
+            /* Trong lúc tải, giáo viên có thể đã bắt đầu ván khác hoặc đổi unit. */
+            if (S || saved !== s || cfg.units !== s.units || !loaded(s.units)) return;
             saved = null;
+            if (idsOf(s.units) !== savedIds) {
+              toast('Bộ từ đã thay đổi nên không chơi tiếp ván trước được.');
+              return setup();
+            }
+            S = s;
             cfg.units = S.units;
             drawStops(S.len, S.map);
             board();
@@ -2606,6 +2683,7 @@
           cfg = { ...cfg, ...o.cfg, units: DATA.current || !kept.length ? cfg.units : kept };
         }
         saved = o?.sig === SIG && o.S?.T ? o.S : null;
+        savedIds = o?.ids ?? '';
         setup();
       }
     </script>

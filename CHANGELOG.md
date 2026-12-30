@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0411 — 2026-12-30
+Team climb opens with just the list of units and loads words when a unit is picked, so it no longer overloads the server.
+
 ## v0.0410 — 2026-12-30
 Team climb has its own button next to Battle and on the Vocabulary page. Books and units are chosen inside the game
 

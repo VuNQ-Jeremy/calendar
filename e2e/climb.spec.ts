@@ -33,8 +33,12 @@ test.describe('Team climb', () => {
       await post;
     }
 
+    // The menu carries deck names only; picking a deck fetches that deck's words.
+    const fetched = page.waitForResponse((r) => r.url().includes('/climb?words='));
     await page.getByRole('button', { name: 'Team climb' }).click();
     await page.waitForURL(/\/climb\/.+/);
+    const deckWords = (await (await fetched).json()) as { w: string }[];
+    expect(deckWords.map((x) => x.w).sort()).toEqual([...words].sort());
 
     // The deck's own words are in play, and the meaning on screen names the right answer.
     await expect(page.getByText('đang dùng 5 trong 5 mục từ')).toBeVisible();

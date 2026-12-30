@@ -65,19 +65,42 @@ const senses = (vi: string): string[] =>
     .map((x) => lower(x.replace(/\([^)]*\)/g, '')))
     .filter(Boolean);
 
+const letterPairs = (s: string): Set<string> =>
+  new Set(Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2)));
+
+/**
+ * A word with everything the comparisons need, worked out once. Every word is compared with every
+ * other, so doing this inside a comparison (or a sort) cost over a second of Worker CPU per page.
+ */
+interface Prepared {
+  w: ClimbSource;
+  key: string;
+  pos: string;
+  senses: Set<string>;
+  pairs: Set<string>;
+}
+
+const prepare = (w: ClimbSource): Prepared => ({
+  w,
+  key: lower(w.word),
+  pos: climbPos(w.partOfSpeech),
+  senses: new Set(senses(w.meaningVi)),
+  pairs: letterPairs(lower(w.word)),
+});
+
+function clash(a: Prepared, b: Prepared): boolean {
+  if (a.key === b.key) return true;
+  for (const x of b.senses) if (a.senses.has(x)) return true;
+  return false;
+}
+
 /** Whether `b` could also be a right answer for `a`: same spelling, or a shared meaning. */
 export function climbClash(a: ClimbSource, b: ClimbSource): boolean {
-  if (lower(a.word) === lower(b.word)) return true;
-  const mine = new Set(senses(a.meaningVi));
-  return senses(b.meaningVi).some((x) => mine.has(x));
+  return clash(prepare(a), prepare(b));
 }
 
 /** How alike two spellings are, 0 to 1 (shared letter pairs). */
-export function likeness(a: string, b: string): number {
-  const pairs = (s: string) =>
-    new Set(Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2)));
-  const x = pairs(lower(a));
-  const y = pairs(lower(b));
+function likeness(x: Set<string>, y: Set<string>): number {
   if (!x.size || !y.size) return 0;
   let both = 0;
   for (const p of x) if (y.has(p)) both++;
@@ -91,14 +114,14 @@ function gap(w: ClimbSource): [string, string] | null {
   return [w.exampleEn.slice(0, at), w.exampleEn.slice(at + w.exampleAnswer.length)];
 }
 
-function distinct(words: ClimbSource[]): string[] {
+function distinct(words: Prepared[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const w of words) {
     if (out.length === CLIMB_CANDIDATES) break;
-    if (seen.has(lower(w.word))) continue;
-    seen.add(lower(w.word));
-    out.push(w.word);
+    if (seen.has(w.key)) continue;
+    seen.add(w.key);
+    out.push(w.w.word);
   }
   return out;
 }
@@ -108,11 +131,16 @@ function distinct(words: ClimbSource[]): string[] {
  * enough of them, and only then fall back to any other word of the deck.
  */
 export function climbWords(deck: readonly ClimbSource[]): ClimbWord[] {
-  return deck.map((w) => {
-    const pos = climbPos(w.partOfSpeech);
-    const safe = shuffle(deck.filter((o) => o.id !== w.id && !climbClash(w, o)));
-    const same = safe.filter((o) => climbPos(o.partOfSpeech) === pos);
-    const pool = new Set(same.map((o) => lower(o.word))).size >= 3 ? same : [...same, ...safe];
+  const all = deck.map(prepare);
+  return all.map((me) => {
+    const { w, pos } = me;
+    const safe = shuffle(all.filter((o) => o.w.id !== w.id && !clash(me, o)));
+    const same = safe.filter((o) => o.pos === pos);
+    const pool = new Set(same.map((o) => o.key)).size >= 3 ? same : [...same, ...safe];
+    const alike = pool
+      .map((o) => ({ o, score: likeness(o.pairs, me.pairs) }))
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.o);
     return {
       id: w.id,
       w: w.word.trim(),
@@ -123,7 +151,7 @@ export function climbWords(deck: readonly ClimbSource[]): ClimbWord[] {
       s: gap(w),
       spell: /^[a-z][a-z' -]*$/i.test(w.word.trim()) && w.word.trim().length <= CLIMB_SPELL_MAX,
       d1: distinct(pool),
-      d2: distinct([...pool].sort((a, b) => likeness(b.word, w.word) - likeness(a.word, w.word))),
+      d2: distinct(alike),
     };
   });
 }

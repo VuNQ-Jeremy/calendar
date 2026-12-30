@@ -57,6 +57,11 @@ describe('climbWords', () => {
     expect(by.coast.d1.length).toBeGreaterThanOrEqual(3);
   });
 
+  it('puts the closest spelling first among the level 2 wrong answers', () => {
+    const near = climbWords(['nation', 'station', 'river', 'camel', 'pupil'].map((w) => word(w)));
+    for (let i = 0; i < 5; i++) expect(near[0].d2[0]).toBe('station');
+  });
+
   it('asks the gap question only when the headword itself is in the sentence', () => {
     expect(by.hunt.s).toEqual(['They ', ' at night.']);
     expect(by.run.s).toBeNull();
@@ -73,6 +78,11 @@ describe('the page', () => {
 
   it('still holds the marker the route fills in, exactly once', () => {
     expect(page.split('/*CLIMB_DATA*/ null')).toHaveLength(2);
+  });
+
+  it('fetches words per deck instead of carrying them', () => {
+    expect(page).toContain("fetch('/climb?words='");
+    expect(page).not.toContain('d.words');
   });
 
   it('cannot be broken out of by a word', () => {

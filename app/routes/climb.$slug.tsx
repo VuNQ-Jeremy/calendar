@@ -16,9 +16,12 @@ import { climbWords, scriptJson } from '../../shared/logic/climb';
  * nothing: teams are not students, so there is no result to store.
  *
  * Units are chosen inside the game. `/climb` opens on a whole book, `/climb/:slug` on that deck's
- * book with the deck already picked, and `?book=` switches book from the game's setup screen. Only
- * one book travels with the page, so a large library does not make it heavy. Decks outside any book
- * form a group of their own.
+ * book with the deck already picked, and `?book=` switches book from the game's setup screen. Decks
+ * outside any book form a group of their own.
+ *
+ * The page carries only the names and sizes of the decks. Words come from `/climb?words=<deck id>`,
+ * one deck per request, when a deck is picked: preparing a whole book in one request used over a
+ * second of CPU, and the Workers Free plan allows 10 ms.
  */
 const LOOSE = 'loose';
 
@@ -26,6 +29,16 @@ export async function loader({ request, context, params }: LoaderFunctionArgs) {
   const env = context.get(cloudflareCtx).env;
   const su = await requireLearner(request, env);
   const db = tenantDbFor(env, su);
+
+  const wanted = new URL(request.url).searchParams.get('words');
+  if (wanted) {
+    const deck = await flashcardsSvc.getTopicBySlug(db, wanted);
+    if (!deck) throw new Response('Not found', { status: 404 });
+    return Response.json(climbWords(await flashcardsSvc.listWords(db, deck.id)), {
+      headers: { 'Cache-Control': 'private, no-store' },
+    });
+  }
+
   const topic = params.slug ? await flashcardsSvc.getTopicBySlug(db, params.slug) : null;
   if (params.slug && !topic) throw new Response('Not found', { status: 404 });
 
@@ -46,17 +59,16 @@ export async function loader({ request, context, params }: LoaderFunctionArgs) {
   const decks = playable
     .filter((tp) => bookOf(tp.id) === book)
     .sort((a, b) => (units[a.id]?.unitNo ?? 0) - (units[b.id]?.unitNo ?? 0));
-  const words = await Promise.all(decks.map((d) => flashcardsSvc.listWords(db, d.id)));
   const data = {
     book,
     books,
     current: topic && decks.some((d) => d.id === topic.id) ? topic.id : null,
     exit: topic ? `/vocabulary/${encodeURIComponent(topic.slug ?? topic.id)}` : '/vocabulary',
-    decks: decks.map((d, i) => ({
+    decks: decks.map((d) => ({
       id: d.id,
       no: units[d.id]?.unitNo ?? null,
       name: d.name,
-      words: climbWords(words[i]),
+      count: d.wordCount,
     })),
   };
   // A function replacer: `$&` in a word must not be read as a replacement pattern.
