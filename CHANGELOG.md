@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0413 — 2026-12-30
+Class score sheet: pick a unit card from the class's grade instead of a type and a date. New scores are filed under today.
+
 ## v0.0412 — 2026-12-30
 Database: class scores can belong to a unit (preparation for unit cards on the class score sheet).
 

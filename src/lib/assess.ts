@@ -27,7 +27,8 @@ export {
   scoreColorId,
   scoreStats,
   scoreStatsByClass,
-  scoresForTest,
+  unitGroups,
+  scoresForUnit,
   weekStart,
 } from '../../shared/logic/assess';
 
@@ -37,6 +38,8 @@ export type {
   BehaviorTypeLike,
   ClassScoreLike,
   ClassScoreSummary,
+  ScoreBook,
+  ScoreUnit,
   ScoreBandId,
   ScoreColorId,
   ScoreStats,

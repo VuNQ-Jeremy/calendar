@@ -1,14 +1,17 @@
 /**
- * Scoring one test for a whole class: pick class, type and date once, then type down the column.
+ * Scoring one unit for a whole class: pick the class, pick a unit card, then type down the column.
+ *
+ * The cards are the units of the books taught in the class's grade. There is no date to pick: a new
+ * score is filed under today, and correcting one later keeps the day it was first given.
  *
  * The typed-but-unsaved scores live in `useScoreSheet`, which the screen itself mounts, so moving
- * to another tab or to the one-student view and back does not lose them. They are kept per test,
- * so switching class, type or date mid-way keeps each test's scores apart.
+ * to another tab or to the one-student view and back does not lose them. They are kept per unit,
+ * so switching class or unit mid-way keeps each unit's scores apart.
  */
 import React from 'react';
-import { useBlocker, useFetcher } from 'react-router';
+import { Link, useBlocker, useFetcher } from 'react-router';
 import { DS } from '../ds/index.js';
-import { Empty, MSelect, MDatePicker, useConfirm } from '../ui.jsx';
+import { Empty, MSelect, useConfirm } from '../ui.jsx';
 import { colorOf } from '../lib/core.js';
 import { useLang } from '../lib/i18n.jsx';
 import { ProgressLineChart } from '../components/charts.jsx';
@@ -18,8 +21,11 @@ import {
   parsePastedColumn,
   scoreBandId,
   scoreColorId,
-  scoresForTest,
+  scoresForUnit,
+  unitGroups,
   type ScoreBandId,
+  type ScoreBook,
+  type ScoreUnit,
 } from '../lib/assess.js';
 import { parseScore } from '../../shared/logic/unit-scores.js';
 import type { ClassScoresInput } from '../../shared/schemas.js';
@@ -47,12 +53,12 @@ const BAND_COLOR: Record<ScoreBandId, string> = {
 
 const sameCell = (a: Cell, b: Cell) => a.score === b.score && a.notes === b.notes;
 
-export function useScoreSheet(today: string, types: AssessmentTypeRow[]) {
+export function useScoreSheet() {
   const { t } = useLang();
   const fetcher = useFetcher<{ ok?: boolean }>();
   const [confirm, confirmNode] = useConfirm();
-  const [typeId, setTypeId] = React.useState(() => types.find((tp) => tp.active)?.id ?? '');
-  const [date, setDate] = React.useState(today);
+  /** class id -> the unit picked for it. */
+  const [units, setUnits] = React.useState<Record<string, string>>({});
   const [drafts, setDrafts] = React.useState<Record<string, SheetDraft>>({});
   const [saveState, setSaveState] = React.useState<SaveState>('idle');
   // `reply` is the fetcher's data from BEFORE this save, so the previous save's answer, still
@@ -112,15 +118,15 @@ export function useScoreSheet(today: string, types: AssessmentTypeRow[]) {
   }, [blocker, confirm, t]);
 
   return {
-    typeId,
-    setTypeId,
-    date,
-    setDate,
+    units,
+    pickUnit(classId: string, unitId: string) {
+      setUnits((all) => (all[classId] === unitId ? all : { ...all, [classId]: unitId }));
+    },
     drafts,
     saveState,
     saving: sent !== null,
     confirmNode,
-    /** Replace a test's draft cells; `undefined` drops one, i.e. it is back to what is saved. */
+    /** Replace a unit's draft cells; `undefined` drops one, i.e. it is back to what is saved. */
     edit(key: string, cells: Record<string, Cell | undefined>) {
       setSaveState('idle');
       setDrafts((all) => {
@@ -149,6 +155,9 @@ export function ClassScoring({
   students,
   scores,
   types,
+  books,
+  units,
+  today,
   classId,
   onClass,
   formatDate,
@@ -158,6 +167,9 @@ export function ClassScoring({
   students: StudentRow[];
   scores: ScoreRow[];
   types: AssessmentTypeRow[];
+  books: ScoreBook[];
+  units: ScoreUnit[];
+  today: string;
   classId: string;
   onClass: (id: string) => void;
   formatDate: (iso: string) => string;
@@ -165,33 +177,60 @@ export function ClassScoring({
   const { t } = useLang();
   const tableRef = React.useRef<HTMLTableElement>(null);
   const [leftOver, setLeftOver] = React.useState(0);
-  const { date } = sheet;
-  const typeId = sheet.typeId || null;
-  const key = `${classId}|${sheet.typeId}|${date}`;
+  const cls = classes.find((c) => c.id === classId);
+  const groups = React.useMemo(
+    () => (cls ? unitGroups(cls, books, units, scores) : []),
+    [cls, books, units, scores],
+  );
+  const offered = groups.flatMap((g) => g.units);
+  // The unit picked, or the one being marked: the last with scores, else the first of the book.
+  const scoredUnits = new Set(scores.filter((r) => r.classId === classId).map((r) => r.unitId));
+  const unitId =
+    (
+      offered.find((u) => u.id === sheet.units[classId]) ??
+      offered.filter((u) => scoredUnits.has(u.id)).at(-1) ??
+      offered[0]
+    )?.id ?? '';
+  // The list of cards scrolls when it is long, so bring the current one into view.
+  const cardsRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const box = cardsRef.current;
+    const card = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!box || !card) return;
+    const top = card.offsetTop - box.offsetTop;
+    if (top < box.scrollTop || top + card.offsetHeight > box.scrollTop + box.clientHeight)
+      box.scrollTop = top - 8;
+  }, [classId, unitId]);
+  const key = `${classId}|${unitId}`;
   const draft = sheet.drafts[key] ?? {};
-  const typeName = (id: string | null) =>
-    types.find((tp) => tp.id === id)?.name ?? t('assess_type_none');
+  const testName = (p: { typeId: string | null; unitId: string | null }) => {
+    if (!p.unitId) return types.find((tp) => tp.id === p.typeId)?.name ?? t('assess_type_none');
+    const u = units.find((x) => x.id === p.unitId);
+    return u ? `${t('vc_unit_badge', { n: u.unitNo })} · ${u.name}` : '';
+  };
 
   const roster = React.useMemo(
     () => students.filter((s) => s.classIds.includes(classId)),
     [students, classId],
   );
   const saved = React.useMemo(
-    () => scoresForTest(scores, classId, typeId, date),
-    [scores, classId, typeId, date],
+    () => scoresForUnit(scores, classId, unitId),
+    [scores, classId, unitId],
   );
-  // The student's most recent score in this class up to this test, whatever the type.
+  // When this unit was first scored. Not scored yet: today.
+  const date = [...saved.values()].reduce((d, r) => (r.date < d ? r.date : d), today);
+  // The student's most recent other score in this class up to this unit, whatever it was for.
   const lastScore = React.useMemo(() => {
     const out = new Map<string, number>();
     for (const r of scores) {
-      const isThisTest = r.date === date && (r.assessmentTypeId ?? null) === typeId;
-      if (r.classId === classId && r.date <= date && !isThisTest) out.set(r.studentId, r.score);
+      if (r.classId === classId && r.date <= date && r.unitId !== unitId)
+        out.set(r.studentId, r.score);
     }
     return out;
-  }, [scores, classId, typeId, date]);
+  }, [scores, classId, unitId, date]);
   const past = React.useMemo(
-    () => classTestAverages(scores, classId, new Set(roster.map((s) => s.id)), { typeId, date }),
-    [scores, classId, roster, typeId, date],
+    () => classTestAverages(scores, classId, new Set(roster.map((s) => s.id)), { unitId, date }),
+    [scores, classId, roster, unitId, date],
   );
 
   const savedCell = (studentId: string): Cell => {
@@ -227,6 +266,8 @@ export function ClassScoring({
 
   const put = (cells: Record<string, Partial<Cell>>) => {
     setLeftOver(0);
+    // Typing settles the unit, so scores arriving from elsewhere can't move the default underneath it.
+    sheet.pickUnit(classId, unitId);
     const next: Record<string, Cell | undefined> = {};
     for (const [id, patch] of Object.entries(cells)) {
       const cell = { ...(draft[id] ?? savedCell(id)), ...patch };
@@ -258,8 +299,8 @@ export function ClassScoring({
   const save = () =>
     sheet.save(key, {
       classId,
-      date,
-      assessmentTypeId: typeId,
+      unitId,
+      date: today,
       entries: changes.map((r) => ({
         id: r.was?.id ?? null,
         studentId: r.student.id,
@@ -277,9 +318,10 @@ export function ClassScoring({
     [message, tone] = [t('assess_sheet_saved'), 'is-good'];
   else if (changes.length && scored.length < rows.length) message = t('assess_sheet_blank');
 
-  const trend = [...past, ...(average == null ? [] : [{ date, typeId, average }])].slice(
-    -TREND_TESTS,
-  );
+  const trend = [
+    ...past,
+    ...(average == null ? [] : [{ date, typeId: null, unitId, average }]),
+  ].slice(-TREND_TESTS);
 
   const status = (r: (typeof rows)[number]) => {
     if (r.bad) return { text: t('assess_row_bad'), tone: 'is-bad' };
@@ -299,22 +341,57 @@ export function ClassScoring({
             onChange={onClass}
             options={classes.map((c) => ({ value: c.id, label: c.name }))}
           />
-          <MSelect
-            label={t('assess_score_label')}
-            value={sheet.typeId}
-            onChange={sheet.setTypeId}
-            options={[
-              ...types
-                .filter((tp) => tp.active || tp.id === sheet.typeId)
-                .map((tp) => ({ value: tp.id, label: tp.name })),
-              { value: '', label: t('assess_type_none') },
-            ]}
-          />
-          <MDatePicker label={t('assess_date')} value={date} onChange={sheet.setDate} />
         </div>
+        {groups.length > 0 && (
+          <div ref={cardsRef} className="assess-units" role="group" aria-label={t('us_unit')}>
+            {groups.map(({ book, units: inBook }) => (
+              <React.Fragment key={book.id}>
+                <h2>{book.name}</h2>
+                <div className="assess-units__grid">
+                  {inBook.map((u) => {
+                    const by = scoresForUnit(scores, classId, u.id);
+                    const n = roster.filter((s) => by.has(s.id)).length;
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        aria-pressed={u.id === unitId}
+                        onClick={() => {
+                          setLeftOver(0);
+                          sheet.pickUnit(classId, u.id);
+                        }}
+                      >
+                        <span>
+                          <strong>{t('vc_unit_badge', { n: u.unitNo })}</strong>
+                          <small>{t('assess_unit_scored', { n, total: roster.length })}</small>
+                        </span>
+                        <span className="assess-units__name" title={u.name}>
+                          {u.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </React.Fragment>
+            ))}
+          </div>
+        )}
       </Card>
 
-      {!roster.length ? (
+      {!unitId ? (
+        <Card>
+          <Empty
+            icon="book"
+            title={t(cls?.gradeLevelId ? 'assess_no_units' : 'assess_no_grade')}
+            sub={t(cls?.gradeLevelId ? 'assess_no_units_sub' : 'assess_no_grade_sub')}
+          />
+          <p style={{ textAlign: 'center', marginTop: 0 }}>
+            <Link className="m-textlink" to={cls?.gradeLevelId ? '/vocabulary' : '/classes'}>
+              {t(cls?.gradeLevelId ? 'us_go_vocabulary' : 'us_go_classes')}
+            </Link>
+          </p>
+        </Card>
+      ) : !roster.length ? (
         <Card>
           <Empty icon="users" title={t('assess_class_empty')} sub={t('assess_class_empty_sub')} />
         </Card>
@@ -442,7 +519,7 @@ export function ClassScoring({
                   points={trend.map((p) => ({
                     x: p.date,
                     y: p.average,
-                    label: typeName(p.typeId),
+                    label: testName(p),
                   }))}
                   width={290}
                   height={200}

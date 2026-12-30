@@ -262,11 +262,12 @@ export const MockResultsInput = z.object({
 });
 export type MockResultsInput = z.infer<typeof MockResultsInput>;
 
-/** One test scored for a whole class in a single save. A null score deletes that student's record. */
+/** One unit scored for a whole class in a single save. A null score deletes that student's record. */
 export const ClassScoresInput = z.object({
   classId: z.string().min(1),
+  unitId: z.string().min(1),
+  /** The day a NEW score is filed under. A score that is only corrected keeps the day it has. */
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  assessmentTypeId: z.string().min(1).nullable(),
   entries: z
     .array(
       z.object({

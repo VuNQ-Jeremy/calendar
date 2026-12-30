@@ -51,8 +51,14 @@ test.describe('CRUD: assessments', () => {
     await expect(row).toHaveCount(0);
   });
 
-  test('whole class: type, paste, correct and delete scores in one sheet', async ({ page }) => {
+  test('whole class: pick a unit card, then type, paste, correct and delete scores', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
     const k = ui(page);
+    const stamp = Date.now();
+    const book = `E2E sheet book ${stamp}`;
+    const cls = `E2E sheet class ${stamp}`;
     const score = (name: string) => page.getByLabel(`Score for ${name}`, { exact: true });
     const row = (name: string) => page.locator('.assess-class__table tbody tr', { hasText: name });
     const saveButton = page.locator('.assess-class__foot .mochi-btn.is-primary');
@@ -63,9 +69,44 @@ test.describe('CRUD: assessments', () => {
       await expect(page.getByText('All changes saved')).toBeVisible();
     };
 
-    // Biology 9A is seeded with Leo, Mia and Ada; "Essay final" has no scores there.
-    await k.on(page).pickSel('Class', 'Biology 9A');
-    await k.on(page).pickSel('Assessment type', 'Essay final');
+    // A Khối 9 book with two units, and a Khối 9 class: the cards come from the grade alone.
+    await page.goto('/vocabulary');
+    await page.getByRole('button', { name: 'New curriculum' }).click();
+    await k.textIn('Name').fill(book);
+    await k.pickSel('Grade', 'Khối 9');
+    let made = k.posted('/vocabulary');
+    await k.submit().click();
+    await made;
+    await page.getByText(book, { exact: false }).click();
+    for (const name of ['E2E Alpha', 'E2E Beta']) {
+      await page.getByRole('button', { name: 'Add unit' }).click();
+      await k.textIn('Unit name').fill(name);
+      made = k.posted('/vocabulary');
+      await k.submit().click();
+      await made;
+      await expect(page.locator('.lrow', { hasText: name })).toBeVisible();
+    }
+    await page.goto('/classes');
+    await page.getByRole('button', { name: 'New class' }).click();
+    await k.textIn('Class name').fill(cls);
+    await k.pickSel('Grade', 'Khối 9');
+    await k.pickSel('Level', 'Cơ bản');
+    for (const name of ['Leo Park', 'Mia Chen', 'Ada Rivera']) {
+      await k.dlg.getByRole('button', { name }).click();
+    }
+    made = k.posted('/classes');
+    await k.dlg.getByRole('button', { name: 'Save class' }).click();
+    await made;
+
+    const card = (name: string) => page.locator('.assess-units button', { hasText: name });
+    const openSheet = async () => {
+      await page.goto('/assessments');
+      await k.on(page).pickSel('Class', cls);
+    };
+    await openSheet();
+    await expect(card('E2E Alpha')).toHaveAttribute('aria-pressed', 'true');
+    await card('E2E Beta').click();
+    await expect(card('E2E Beta')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText('0 of 3 scored')).toBeVisible();
     await expect(saveButton).toBeDisabled();
 
@@ -91,12 +132,26 @@ test.describe('CRUD: assessments', () => {
     await expect(page.getByText('3 of 3 scored')).toBeVisible();
     await save();
 
-    // Saved for real, and the same class + type + date opens them again.
-    await page.reload();
-    await k.on(page).pickSel('Class', 'Biology 9A');
-    await k.on(page).pickSel('Assessment type', 'Essay final');
+    // Saved for real: the class opens on the unit being marked, and the other unit is still blank.
+    await openSheet();
+    await expect(card('E2E Beta')).toHaveAttribute('aria-pressed', 'true');
+    await expect(card('E2E Beta')).toContainText('3/3');
     await expect(page.getByText('3 of 3 scored')).toBeVisible();
     await expect(boxes.nth(0)).toHaveValue('8.5');
+    await card('E2E Alpha').click();
+    await expect(page.getByText('0 of 3 scored')).toBeVisible();
+    await card('E2E Beta').click();
+
+    // A unit with scores cannot be deleted.
+    await page.goto('/vocabulary');
+    await page.getByText(book, { exact: false }).click();
+    await page
+      .locator('.lrow', { hasText: 'E2E Beta' })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+    await k.confirmDanger('Delete this unit?').click();
+    await expect(page.getByText('This unit has test scores', { exact: false })).toBeVisible();
+    await openSheet();
 
     // Correct one in place, with a note.
     await score('Mia Chen').fill('7');
@@ -114,12 +169,31 @@ test.describe('CRUD: assessments', () => {
     await k.dlgOf('Leave without saving?').getByRole('button', { name: 'Cancel' }).click();
     await expect(score('Mia Chen')).toHaveValue('6');
 
-    // Clearing a saved score deletes it, which is also this test's cleanup.
+    // Clearing a saved score deletes it.
     for (let i = 0; i < 3; i++) await boxes.nth(i).fill('');
     await page.getByLabel('Notes for Mia Chen').fill('');
     await expect(page.getByText('Will be deleted')).toHaveCount(3);
     await save();
     await expect(page.getByText('0 of 3 scored')).toBeVisible();
+
+    // Clean up: the class, then the book and its units.
+    await page.goto('/classes');
+    await page
+      .locator('.mochi-card', { hasText: cls })
+      .getByRole('button', { name: 'Delete' })
+      .click();
+    made = k.posted('/classes');
+    await k.confirmDanger('Delete class?').click();
+    await made;
+    await page.goto('/vocabulary');
+    await page
+      .locator('span.m-row', { hasText: book })
+      .getByRole('button', { name: 'Edit' })
+      .click();
+    await k.dlg.getByRole('button', { name: 'Delete', exact: true }).click();
+    made = k.posted('/vocabulary');
+    await k.confirmDanger('Delete this curriculum?').click();
+    await made;
   });
 
   test('every tab is the same width', async ({ page }) => {

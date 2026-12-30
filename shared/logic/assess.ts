@@ -310,64 +310,98 @@ export type ScoreBandId = (typeof SCORE_BANDS)[number]['id'];
 export const scoreBandId = (score: number): ScoreBandId =>
   SCORE_BANDS.find((b) => score >= b.from)?.id ?? '0';
 
-/** The minimum a score record must have to be matched to a test. */
-export interface TestScoreLike {
+/** The minimum a score record must have to be placed on the whole-class sheet. */
+export interface SheetScoreLike {
   studentId: string;
   classId: string | null;
   date: string;
   score: number;
   assessmentTypeId: string | null;
+  unitId: string | null;
+}
+
+export type ScoreBook = { id: string; name: string; gradeLevelId: string | null; active: boolean };
+export type ScoreUnit = { id: string; bookId: string; unitNo: number; name: string };
+
+/**
+ * The units a class can be scored on, book by book: every active book of the class's grade, plus any
+ * unit the class already has scores in, so moving a class up a grade never hides last year's scores.
+ * Books and units keep the order they arrive in; books with nothing to show are left out.
+ */
+export function unitGroups<U extends ScoreUnit>(
+  cls: { id: string; gradeLevelId: string | null },
+  books: ScoreBook[],
+  units: U[],
+  records: Pick<SheetScoreLike, 'classId' | 'unitId'>[],
+): { book: ScoreBook; units: U[] }[] {
+  const scored = new Set(records.filter((r) => r.classId === cls.id).map((r) => r.unitId));
+  return books
+    .map((book) => {
+      const ofGrade =
+        book.active && cls.gradeLevelId !== null && book.gradeLevelId === cls.gradeLevelId;
+      return {
+        book,
+        units: units.filter((u) => u.bookId === book.id && (ofGrade || scored.has(u.id))),
+      };
+    })
+    .filter((g) => g.units.length > 0);
 }
 
 /**
- * Each student's record for one test, a test being a (class, type, date). The last record wins
- * when a student has two, matching the order the service lists them in.
+ * Each student's record for one unit of a class. The last record wins when a student has two,
+ * matching the order the service lists them in.
  */
-export function scoresForTest<T extends TestScoreLike>(
+export function scoresForUnit<T extends SheetScoreLike>(
   records: T[],
   classId: string,
-  typeId: string | null,
-  date: string,
+  unitId: string,
 ): Map<string, T> {
   const out = new Map<string, T>();
   for (const r of records) {
-    if (r.classId === classId && r.date === date && (r.assessmentTypeId ?? null) === typeId) {
-      out.set(r.studentId, r);
-    }
+    if (r.classId === classId && r.unitId === unitId) out.set(r.studentId, r);
   }
   return out;
 }
 
-export type TestAverage = { date: string; typeId: string | null; average: number };
+export type TestAverage = {
+  date: string;
+  typeId: string | null;
+  unitId: string | null;
+  average: number;
+};
 
 /**
- * The class's average on each test before (and on the same day as) the given one, oldest first,
- * leaving that test itself out: the caller adds it from what is on screen, unsaved edits included.
+ * The class's average on each test before (and on the same day as) the unit on screen, oldest first,
+ * leaving that unit itself out: the caller adds it from what is on screen, unsaved edits included.
+ * A test is a unit, dated by its first score, or for a score with no unit, a (type, date).
  * Only `studentIds` count, so every point describes the class as it is now.
  */
 export function classTestAverages(
-  records: TestScoreLike[],
+  records: SheetScoreLike[],
   classId: string,
   studentIds: ReadonlySet<string>,
-  current: { typeId: string | null; date: string },
+  current: { unitId: string; date: string },
 ): TestAverage[] {
   const tests = new Map<
     string,
-    { date: string; typeId: string | null; byStudent: Map<string, number> }
+    Omit<TestAverage, 'average'> & { byStudent: Map<string, number> }
   >();
   for (const r of records) {
-    if (r.classId !== classId || r.date > current.date || !studentIds.has(r.studentId)) continue;
+    if (r.classId !== classId || !studentIds.has(r.studentId)) continue;
+    if (r.unitId === current.unitId) continue;
     const typeId = r.assessmentTypeId ?? null;
-    if (r.date === current.date && typeId === current.typeId) continue;
-    const key = `${r.date}|${typeId ?? ''}`;
-    const test = tests.get(key) ?? { date: r.date, typeId, byStudent: new Map() };
+    const unitId = r.unitId ?? null;
+    const key = unitId ? `unit|${unitId}` : `${r.date}|${typeId ?? ''}`;
+    const test = tests.get(key) ?? { date: r.date, typeId, unitId, byStudent: new Map() };
+    if (r.date < test.date) test.date = r.date;
     test.byStudent.set(r.studentId, r.score);
     tests.set(key, test);
   }
   return [...tests.values()]
+    .filter((test) => test.date <= current.date)
     .sort((a, b) => a.date.localeCompare(b.date))
-    .map(({ date, typeId, byStudent }) => {
+    .map(({ byStudent, ...test }) => {
       const sum = [...byStudent.values()].reduce((a, b) => a + b, 0);
-      return { date, typeId, average: Math.round((sum / byStudent.size) * 10) / 10 };
+      return { ...test, average: Math.round((sum / byStudent.size) * 10) / 10 };
     });
 }

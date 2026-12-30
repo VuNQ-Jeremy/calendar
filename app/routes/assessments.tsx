@@ -14,6 +14,7 @@ import * as peopleSvc from '../../server/services/people';
 import * as classesSvc from '../../server/services/classes';
 import * as typesSvc from '../../server/services/assessment-types';
 import * as criteriaSvc from '../../server/services/remark-criteria';
+import * as curriculaSvc from '../../server/services/vocab-curricula';
 import * as behaviorTypesSvc from '../../server/services/behavior-types';
 import {
   ClassScoresInput,
@@ -29,18 +30,51 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const env = context.get(cloudflareCtx).env;
   const session = await requireStaff(request, env);
   const db = tenantDbFor(env, session);
-  const [scores, behavior, remarks, students, classes, types, criteria, behaviorTypes] =
-    await Promise.all([
-      assessSvc.listScores(db),
-      assessSvc.listBehavior(db),
-      assessSvc.listRemarks(db),
-      peopleSvc.listStudents(db),
-      classesSvc.listLite(db),
-      typesSvc.list(db),
-      criteriaSvc.list(db),
-      behaviorTypesSvc.list(db),
-    ]);
-  return { scores, behavior, remarks, students, classes, types, criteria, behaviorTypes };
+  const [
+    scores,
+    behavior,
+    remarks,
+    students,
+    classes,
+    types,
+    criteria,
+    behaviorTypes,
+    curricula,
+    allUnits,
+  ] = await Promise.all([
+    assessSvc.listScores(db),
+    assessSvc.listBehavior(db),
+    assessSvc.listRemarks(db),
+    peopleSvc.listStudents(db),
+    classesSvc.listLite(db),
+    typesSvc.list(db),
+    criteriaSvc.list(db),
+    behaviorTypesSvc.list(db),
+    curriculaSvc.list(db),
+    curriculaSvc.listUnits(db),
+  ]);
+  return {
+    scores,
+    behavior,
+    remarks,
+    students,
+    classes,
+    types,
+    criteria,
+    behaviorTypes,
+    books: curricula.map((c) => ({
+      id: c.id,
+      name: c.name,
+      gradeLevelId: c.gradeLevelId,
+      active: c.active,
+    })),
+    units: allUnits.map((u) => ({
+      id: u.id,
+      bookId: u.curriculumId,
+      unitNo: u.unitNo,
+      name: u.name,
+    })),
+  };
 }
 
 export async function clientLoader({ serverLoader }: ClientLoaderFunctionArgs) {
@@ -85,7 +119,13 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
     }
     const parsed = ClassScoresInput.safeParse(payload);
     if (!parsed.success) return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
-    await assessSvc.saveClassScores(db, parsed.data);
+    // Returned, not thrown, so the sheet stays up with its typing.
+    try {
+      await assessSvc.saveClassScores(db, parsed.data);
+    } catch (err) {
+      if (err instanceof Response) return err;
+      throw err;
+    }
     return { ok: true };
   }
 

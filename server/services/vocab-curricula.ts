@@ -4,6 +4,7 @@ import {
   curriculumUnits,
   flashcardTopics,
   flashcardWords,
+  scoreRecords,
   unitTests,
   vocabCurricula,
   vocabWordTopics,
@@ -192,8 +193,8 @@ export async function update(
   record({ action: 'update', entityType: 'vocab_curriculum', entityId: id, after: set });
 }
 
-/** 409 when any test was sat in these units: deleting them would take students' scores along. */
-async function assertNoTests(db: TenantDb, units: SQL): Promise<void> {
+/** 409 when these units have any score: a unit test's, or one from the whole-class sheet. */
+async function assertNoScores(db: TenantDb, units: SQL): Promise<void> {
   // tenant-unscoped: a shared unit can hold ANOTHER school's scores, and those must block it too.
   // Only the fact that a row exists is used; nothing about it leaves this function.
   const rows = await db.raw
@@ -202,7 +203,14 @@ async function assertNoTests(db: TenantDb, units: SQL): Promise<void> {
     .innerJoin(curriculumUnits, eq(curriculumUnits.id, unitTests.unitId))
     .where(units)
     .limit(1);
-  if (rows[0]) throw fail('unit_has_scores', 409);
+  // tenant-unscoped: as above.
+  const sheet = await db.raw
+    .select({ id: scoreRecords.id })
+    .from(scoreRecords)
+    .innerJoin(curriculumUnits, eq(curriculumUnits.id, scoreRecords.unitId))
+    .where(units)
+    .limit(1);
+  if (rows[0] || sheet[0]) throw fail('unit_has_scores', 409);
 }
 
 export async function remove(
@@ -211,7 +219,7 @@ export async function remove(
   opts: { isPlatformAdmin: boolean },
 ): Promise<void> {
   await assertWritable(db, id, opts.isPlatformAdmin);
-  await assertNoTests(db, eq(curriculumUnits.curriculumId, id));
+  await assertNoScores(db, eq(curriculumUnits.curriculumId, id));
   record({ action: 'delete', entityType: 'vocab_curriculum', entityId: id });
   // The book's units cascade away; their decks survive with `unit_id` set to NULL by the FK and
   // become free-standing again, which is far kinder than cascading a book's worth of words.
@@ -338,7 +346,7 @@ export async function removeUnit(
   opts: { isPlatformAdmin: boolean },
 ): Promise<void> {
   const before = await writableUnit(db, id, opts.isPlatformAdmin);
-  await assertNoTests(db, eq(curriculumUnits.id, id));
+  await assertNoScores(db, eq(curriculumUnits.id, id));
   // tenant-unscoped: two-tier pool row; `writableUnit` is the fence.
   await db.raw.delete(curriculumUnits).where(eq(curriculumUnits.id, id));
   record({ action: 'delete', entityType: 'curriculum_unit', entityId: id, before });

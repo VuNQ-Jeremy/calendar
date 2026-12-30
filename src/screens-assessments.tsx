@@ -17,6 +17,8 @@ import {
   bucketBehaviorByWeekInMonth,
   scoreColorId,
   scoreStats,
+  type ScoreBook,
+  type ScoreUnit,
 } from './lib/assess.js';
 import { ClassScoring, useScoreSheet } from './assessments/class-scoring.jsx';
 import { monthLabel } from '../shared/logic/month.js';
@@ -46,6 +48,8 @@ interface AssessLoaderData {
   classes: ClassLite[];
   types: AssessmentTypeRow[];
   behaviorTypes: BehaviorTypeRow[];
+  books: ScoreBook[];
+  units: ScoreUnit[];
   criteria: RemarkCriterionRow[];
 }
 
@@ -517,8 +521,18 @@ function ReportRoster({
 }
 
 function AssessmentsScreen() {
-  const { scores, behavior, remarks, students, classes, types, criteria, behaviorTypes } =
-    useLoaderData() as AssessLoaderData;
+  const {
+    scores,
+    behavior,
+    remarks,
+    students,
+    classes,
+    types,
+    criteria,
+    behaviorTypes,
+    books,
+    units,
+  } = useLoaderData() as AssessLoaderData;
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const { t, lang } = useLang();
   const [confirm, confirmNode] = useConfirm();
@@ -535,7 +549,7 @@ function AssessmentsScreen() {
   const today = iso(schoolToday());
   const currentMonth = today.slice(0, 7);
   const reportMonth = monthFilter ?? currentMonth;
-  const sheet = useScoreSheet(today, types);
+  const sheet = useScoreSheet();
   // The class sheet needs a real class, so with the filter on "All classes" it opens the first.
   const sheetClassId = classFilter === 'all' ? (classes[0]?.id ?? '') : classFilter;
   const showSheet = tab === 'scores' && scoreView === 'class' && sheetClassId !== '';
@@ -618,6 +632,13 @@ function AssessmentsScreen() {
 
   const classById = (id: string | null) => classes.find((c) => c.id === id);
   const typeById = (id: string | null) => types.find((tp) => tp.id === id);
+  /** What a score was for: its unit, or its assessment type. */
+  const scoreName = (r: ScoreRow) => {
+    const unit = r.unitId ? units.find((u) => u.id === r.unitId) : undefined;
+    return unit
+      ? `${t('vc_unit_badge', { n: unit.unitNo })} · ${unit.name}`
+      : typeById(r.assessmentTypeId)?.name;
+  };
   // An active class filter IS an explicit choice, so honour it. With no filter, default to no
   // class rather than the student's first one — `ScoreRecordInput.classId` and
   // `BehaviorRecordInput.classId` are both .nullish(), and guessing files the record against a
@@ -864,6 +885,9 @@ function AssessmentsScreen() {
           students={students}
           scores={scores}
           types={types}
+          books={books}
+          units={units}
+          today={today}
           classId={sheetClassId}
           onClass={setClassFilter}
           formatDate={fmtShort}
@@ -890,7 +914,7 @@ function AssessmentsScreen() {
               points={studentScores.map((r) => ({
                 x: r.date,
                 y: r.score,
-                label: typeById(r.assessmentTypeId)?.name,
+                label: scoreName(r),
               }))}
               colorFor={(y) => colorOf(scoreColorId(y)).base}
               formatX={fmtShort}
@@ -909,10 +933,8 @@ function AssessmentsScreen() {
                   <div style={{ flex: 1 }}>
                     <div className="m-row" style={{ gap: 8 }}>
                       <ScoreBadge score={r.score} />
-                      {r.assessmentTypeId && (
-                        <div className="lrow__title">
-                          {typeById(r.assessmentTypeId)?.name ?? '—'}
-                        </div>
+                      {(r.unitId || r.assessmentTypeId) && (
+                        <div className="lrow__title">{scoreName(r) ?? '—'}</div>
                       )}
                       {r.classId && (
                         <span

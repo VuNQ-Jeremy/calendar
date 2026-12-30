@@ -570,12 +570,15 @@ export const scoreRecords = sqliteTable(
     assessmentTypeId: text('assessment_type_id').references(() => assessmentTypes.id, {
       onDelete: 'set null',
     }),
+    /** Set by the whole-class sheet, which scores a unit; see migrations/0063. RESTRICT, as on unit_tests. */
+    unitId: text('unit_id').references(() => curriculumUnits.id, { onDelete: 'restrict' }),
     notes: text('notes'),
   },
   (t) => [
     index('idx_score_records_student').on(t.studentId, t.date),
     index('idx_score_records_class').on(t.classId),
     index('idx_score_records_type').on(t.assessmentTypeId),
+    index('idx_score_records_unit').on(t.unitId),
     index('idx_score_records_tenant_date').on(t.tenantId, t.date),
   ],
 );

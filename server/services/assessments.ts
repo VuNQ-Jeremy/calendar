@@ -1,6 +1,6 @@
-import { eq, and, asc, isNull } from 'drizzle-orm';
+import { eq, and, asc } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
-import { scoreRecords, behaviorRecords, monthlyRemarks } from '../db/schema';
+import { scoreRecords, behaviorRecords, curriculumUnits, monthlyRemarks } from '../db/schema';
 import type { TenantDb } from '../db/index';
 import type {
   ClassScoresInput,
@@ -27,6 +27,8 @@ export type ScoreRow = {
   date: string;
   score: number;
   assessmentTypeId: string | null;
+  /** The unit it was scored for on the whole-class sheet; null for every other score. */
+  unitId: string | null;
   notes: string | null;
 };
 
@@ -48,6 +50,7 @@ function mapScore(r: typeof scoreRecords.$inferSelect): ScoreRow {
     date: r.date,
     score: r.score,
     assessmentTypeId: r.assessmentTypeId,
+    unitId: r.unitId,
     notes: r.notes,
   };
 }
@@ -137,13 +140,18 @@ export async function removeScore(db: TenantDb, id: string): Promise<void> {
 }
 
 /**
- * Save one test (class + type + date) for many students as a single atomic write.
+ * Save one unit's scores for many students of a class as a single atomic write.
  *
  * Rows are matched against what is stored now, not against what the client last saw: a student
- * who already has a record for this test gets it updated, so saving twice, or from two tabs,
+ * who already has a record for this unit gets it updated, so saving twice, or from two tabs,
  * corrects the score instead of adding a second one.
  */
 export async function saveClassScores(db: TenantDb, input: ClassScoresInput): Promise<void> {
+  const unit = await db.raw
+    .select({ id: curriculumUnits.id })
+    .from(curriculumUnits)
+    .where(db.pool(curriculumUnits, eq(curriculumUnits.id, input.unitId)));
+  if (!unit[0]) throw Response.json({ error: 'unit_not_found' }, { status: 404 });
   const rows = await db.raw
     .select()
     .from(scoreRecords)
@@ -151,10 +159,7 @@ export async function saveClassScores(db: TenantDb, input: ClassScoresInput): Pr
       db.own(
         scoreRecords,
         eq(scoreRecords.classId, input.classId),
-        eq(scoreRecords.date, input.date),
-        input.assessmentTypeId
-          ? eq(scoreRecords.assessmentTypeId, input.assessmentTypeId)
-          : isNull(scoreRecords.assessmentTypeId),
+        eq(scoreRecords.unitId, input.unitId),
       ),
     )
     .orderBy(asc(scoreRecords.date));
@@ -200,7 +205,8 @@ export async function saveClassScores(db: TenantDb, input: ClassScoresInput): Pr
       studentId: e.studentId,
       classId: input.classId,
       date: input.date,
-      assessmentTypeId: input.assessmentTypeId,
+      assessmentTypeId: null,
+      unitId: input.unitId,
       ...fields,
     };
     ops.push(db.insert(scoreRecords).values(row));

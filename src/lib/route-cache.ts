@@ -236,8 +236,12 @@ const MUTATION_EFFECTS: Record<MutationDomain, { hard: string[]; stale: string[]
   // reason — a round reschedules the words it covered, which is what that log reports. K.logs is
   // a PREFIX of K.logsNotifications, so the notification forecast is covered by that same entry
   // (a round is what silences a study nudge and waters a wilting plant).
-  // K.classes: the class form's book picker is fed by the curricula edited here.
-  flashcards: { hard: [K.flashcards], stale: [K.people, K.garden, K.logs, K.classes] },
+  // K.classes: the class form's book picker is fed by the curricula edited here. K.assessments: so
+  // are the unit cards on the whole-class score sheet.
+  flashcards: {
+    hard: [K.flashcards],
+    stale: [K.people, K.garden, K.logs, K.classes, K.assessments],
+  },
   // Editing a question changes what the test builder lists, so /tests goes stale.
   questions: { hard: [K.questions], stale: [K.tests] },
   // A test writes score_records when graded, is scoped to a class, appears on the
