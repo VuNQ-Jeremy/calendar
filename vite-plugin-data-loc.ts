@@ -3,6 +3,7 @@
 // attribute at build time. Lets the dev-only inspector overlay (src/dev-inspector.tsx) show
 // exactly which source line rendered a given element, so debugging over chat can reference
 // a file:line instead of a screenshot.
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import * as babel from '@babel/core';
 import type { NodePath, PluginObj } from '@babel/core';
@@ -18,6 +19,35 @@ const SKIP_DIR = /node_modules/;
 // is exactly how the sidebar wordmark (<Link>Mochi</Link>) became uninspectable.
 const FORWARDING_COMPONENTS = new Set(['Link', 'NavLink', 'Form', 'Tabs']);
 
+// Standalone HTML documents imported with ?raw. They never pass through JSX, so they are stamped as text.
+const RAW_PAGE = /\/src\/flashcards\/climb\/page\.html\?raw$/;
+
+/**
+ * Stamps every tag in an HTML document, including tags inside the script's template strings, which
+ * is where such a page builds most of its UI. Works on text, so it relies on Prettier's spacing: a
+ * comparison is always `a < b`, never `a <b`. Line count is unchanged.
+ */
+export function stampHtml(html: string, relPath: string): string {
+  let skip: string | null = null;
+  return html
+    .split('\n')
+    .map((line, i) => {
+      if (skip) {
+        if (line.includes(`</${skip}>`)) skip = null;
+        return line;
+      }
+      const block = /^\s*<(head|style|defs)>/.exec(line)?.[1];
+      if (block) {
+        if (!line.includes(`</${block}>`)) skip = block;
+        return line;
+      }
+      return line.replace(/<([a-z][a-z0-9]*)(?=[\s/>]|$)/gi, (tag, name: string) =>
+        /^(html|body|script)$/i.test(name) ? tag : `${tag} data-loc="${relPath}:${i + 1}"`,
+      );
+    })
+    .join('\n');
+}
+
 export function dataLocPlugin(): Plugin {
   let root = process.cwd();
 
@@ -26,6 +56,13 @@ export function dataLocPlugin(): Plugin {
     enforce: 'pre',
     configResolved(config) {
       root = config.root;
+    },
+    load(id) {
+      if (process.env.VITEST || !RAW_PAGE.test(id)) return null;
+      const filename = id.split('?')[0];
+      this.addWatchFile(filename);
+      const relPath = path.relative(root, filename).split(path.sep).join('/');
+      return `export default ${JSON.stringify(stampHtml(readFileSync(filename, 'utf8'), relPath))}`;
     },
     transform(code, id) {
       if (process.env.VITEST) return null;

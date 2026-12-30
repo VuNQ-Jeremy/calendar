@@ -45,14 +45,13 @@ import * as uiPrefsSvc from '../../server/services/ui-prefs';
 import * as testsSvc from '../../server/services/tests';
 import * as flashcardsSvc from '../../server/services/flashcards';
 import { ictDateOf } from '../../shared/logic/tests';
+import { DEV_ACCOUNT_EMAIL } from '../../shared/dev-account';
 import { cloudflareCtx } from '../../app/load-context';
 import { requireUser } from '../../server/services/auth';
 import { getParentPortal } from '../../server/services/parent-portal';
 import { getCheckinSettings } from '../../server/services/checkin';
 
 const { Avatar: ShAv, Badge: ShBadge } = DS;
-
-const DEV_ACCOUNT_EMAIL = 'dev@mochi.edu';
 
 const TWEAKS = {
   accent: '#F79A4E',

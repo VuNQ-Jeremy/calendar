@@ -1,11 +1,13 @@
 import { redirect, type LoaderFunctionArgs } from 'react-router';
 import page from '../../src/flashcards/climb/page.html?raw';
+import inspector from '../../src/flashcards/climb/inspector.html?raw';
 import { tenantDbFor } from '../../server/db/index';
 import { cloudflareCtx } from '../../app/load-context';
 import { requireLearner } from '../../server/services/auth';
 import * as flashcardsSvc from '../../server/services/flashcards';
 import * as curriculaSvc from '../../server/services/vocab-curricula';
 import { climbWords, scriptJson } from '../../shared/logic/climb';
+import { DEV_ACCOUNT_EMAIL } from '../../shared/dev-account';
 
 /**
  * Team climb: the projector game where teams race up a mountain by answering vocabulary questions.
@@ -71,9 +73,14 @@ export async function loader({ request, context, params }: LoaderFunctionArgs) {
       count: d.wordCount,
     })),
   };
+  // The app shell's Alt+hover inspector cannot reach a standalone document, so it gets its own copy.
+  const html =
+    su.account.email === DEV_ACCOUNT_EMAIL
+      ? page.replace('</body>', () => `${inspector}</body>`)
+      : page;
   // A function replacer: `$&` in a word must not be read as a replacement pattern.
   return new Response(
-    page.replace('/*CLIMB_DATA*/ null', () => scriptJson(data)),
+    html.replace('/*CLIMB_DATA*/ null', () => scriptJson(data)),
     {
       headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' },
     },

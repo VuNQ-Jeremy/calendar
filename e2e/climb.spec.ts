@@ -42,6 +42,14 @@ test.describe('Team climb', () => {
 
     // The deck's own words are in play, and the meaning on screen names the right answer.
     await expect(page.getByText('đang dùng 5 trong 5 mục từ')).toBeVisible();
+
+    // The dev account can point at anything in the game with Alt held and read its source line.
+    await page.keyboard.down('Alt');
+    await page.getByRole('button', { name: 'Bắt đầu' }).hover();
+    await expect(page.locator('#insp span')).toHaveText(/^src\/flashcards\/climb\/page\.html:\d+$/);
+    await page.keyboard.up('Alt');
+    await expect(page.locator('#insp')).toBeHidden();
+
     await page.getByRole('button', { name: 'Bắt đầu' }).click();
     await page.locator('.lv1[data-a="ask"]').click();
     const meaning = (await page.locator('#q .txt').textContent())!.trim();

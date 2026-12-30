@@ -1,0 +1,88 @@
+<style>
+  #insp {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  #insp div {
+    position: absolute;
+    outline: 2px solid #f79a4e;
+    background: rgba(247, 154, 78, 0.12);
+    border-radius: 4px;
+  }
+  #insp span {
+    position: absolute;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #1a1a1a;
+    color: #fff;
+    font: 12px/1.4 monospace;
+    white-space: nowrap;
+  }
+</style>
+<div id="insp" popover="manual" aria-hidden="true">
+  <div></div>
+  <span></span>
+</div>
+<script>
+  /* The game is a standalone document without React, so this repeats src/dev-inspector.tsx in plain
+     script: hold Alt and hover for the source line, Alt+click to copy it. Sent to the dev account
+     only, by app/routes/climb.$slug.tsx. A popover, because the game's word list is a modal dialog
+     and nothing outside the top layer can be drawn over one. */
+  {
+    const root = document.getElementById('insp'),
+      [box, badge] = root.children;
+    let alt = false,
+      open = false;
+    const hide = () => {
+      if (open) root.hidePopover();
+      open = false;
+    };
+    const clear = () => {
+      alt = false;
+      hide();
+    };
+    const find = (e) => (e.target instanceof Element ? e.target.closest('[data-loc]') : null);
+    addEventListener('keydown', (e) => {
+      if (e.key === 'Alt') alt = true;
+      if (e.key === 'Escape') clear();
+    });
+    addEventListener('keyup', (e) => {
+      if (e.key === 'Alt') clear();
+    });
+    addEventListener('blur', clear);
+    addEventListener('mousemove', (e) => {
+      if (!alt) return;
+      const el = find(e);
+      if (!el) return hide();
+      if (!open) root.showPopover();
+      open = true;
+      const r = el.getBoundingClientRect();
+      box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+      badge.textContent = el.dataset.loc;
+      /* Kept on screen: the map and its scenery are larger than the window. */
+      const x = Math.max(4, Math.min(r.left, innerWidth - badge.offsetWidth - 4)),
+        y = Math.max(4, Math.min(r.bottom + 4, innerHeight - badge.offsetHeight - 4));
+      badge.style.cssText = `left:${x}px;top:${y}px`;
+    });
+    addEventListener(
+      'click',
+      async (e) => {
+        const el = alt && find(e);
+        if (!el) return;
+        e.preventDefault();
+        e.stopPropagation();
+        await navigator.clipboard.writeText(el.dataset.loc);
+        badge.textContent = 'copied ✓';
+      },
+      true,
+    );
+  }
+</script>
