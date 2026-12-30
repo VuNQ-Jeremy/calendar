@@ -113,7 +113,11 @@ export const InviteRow = InviteInput.extend({
 
 export const FeedbackRow = rowOf(FeedbackInput, 'FeedbackRow');
 export const ScoreRecordRow = rowOf(ScoreRecordInput, 'ScoreRecordRow');
-export const BehaviorRecordRow = rowOf(BehaviorRecordInput, 'BehaviorRecordRow');
+/** `points` is what the record was logged with. Server-set, never accepted from the client. */
+export const BehaviorRecordRow = rowOf(
+  BehaviorRecordInput.extend({ points: z.number() }),
+  'BehaviorRecordRow',
+);
 
 /** The audit columns are server-owned; `sentAt` is when the slip last reached a family chat. */
 export const MonthlyRemarkRow = MonthlyRemarkInput.extend({

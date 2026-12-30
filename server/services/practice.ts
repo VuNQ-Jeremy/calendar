@@ -56,6 +56,7 @@ import type {
   PracticeSubmitInput,
   PracticeTaskInput,
 } from '../../shared/schemas';
+import * as behaviorTypesSvc from './behavior-types';
 
 // ---------------------------------------------------------------------------
 // Row types (the web loaders and the API return these)
@@ -1108,6 +1109,7 @@ export async function finalizeDay(
       (e) => e.studentId,
     ),
   );
+  const missPoints = await behaviorTypesSvc.currentPoints(db, 'missing_practice');
   const out: FinalizeOutcome[] = [];
   for (const [studentId, tasks] of byStudent) {
     const w = await getWarning(db, classId, studentId);
@@ -1132,6 +1134,7 @@ export async function finalizeDay(
         classId,
         date,
         type: 'missing_practice',
+        points: missPoints,
         notes: `Practice ${date}: ${tasks.filter((t) => !DONE_STATUSES.has(t.status)).length}/${tasks.length} tasks not submitted`,
       });
       recordCreate('assessment', behaviorRecordId, {

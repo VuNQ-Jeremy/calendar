@@ -8,7 +8,9 @@ import type {
   BehaviorRecordInput,
   MonthlyRemarkInput,
 } from '../../shared/schemas';
+import { behaviorPoints } from '../../shared/logic/assess';
 import { record, recordCreate, recordDelete } from './audit';
+import * as behaviorTypesSvc from './behavior-types';
 
 function sameJson(a: unknown, b: unknown): boolean {
   try {
@@ -34,6 +36,7 @@ export type BehaviorRow = {
   classId: string | null;
   date: string;
   type: string;
+  points: number;
   notes: string | null;
 };
 
@@ -56,6 +59,7 @@ function mapBehavior(r: typeof behaviorRecords.$inferSelect): BehaviorRow {
     classId: r.classId,
     date: r.date,
     type: r.type,
+    points: behaviorPoints(r),
     notes: r.notes,
   };
 }
@@ -220,6 +224,7 @@ export async function createBehavior(
   db: TenantDb,
   input: BehaviorRecordInput,
 ): Promise<BehaviorRow> {
+  const type = await behaviorTypesSvc.requireActive(db, input.type);
   const id = crypto.randomUUID();
   await db.insert(behaviorRecords).values({
     id,
@@ -227,6 +232,7 @@ export async function createBehavior(
     classId: input.classId ?? null,
     date: input.date,
     type: input.type,
+    points: type.points,
     notes: input.notes ?? null,
   });
   const rows = await db.raw
@@ -252,7 +258,13 @@ export async function updateBehavior(
   if (patch.studentId !== undefined) set.studentId = patch.studentId;
   if (patch.classId !== undefined) set.classId = patch.classId ?? null;
   if (patch.date !== undefined) set.date = patch.date;
-  if (patch.type !== undefined) set.type = patch.type;
+  // Only a real change of type re-copies the points. The web form resends every field, so an
+  // edited note must not re-price the record or trip over a type that was since turned off.
+  if (patch.type !== undefined && patch.type !== before?.type) {
+    const type = await behaviorTypesSvc.requireActive(db, patch.type);
+    set.type = type.key;
+    set.points = type.points;
+  }
   if (patch.notes !== undefined) set.notes = patch.notes ?? null;
   if (Object.keys(set).length) {
     await db.update(behaviorRecords, set, eq(behaviorRecords.id, id));

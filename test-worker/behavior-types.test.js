@@ -5,6 +5,7 @@ import { TenantDb, PRIMARY_TENANT_ID } from '../server/db/index';
 import { behaviorRecords, tenants } from '../server/db/schema';
 import * as peopleSvc from '../server/services/people';
 import * as svc from '../server/services/behavior-types';
+import * as assessSvc from '../server/services/assessments';
 import { seedTenantDefaults } from '../server/services/tenant-defaults';
 
 const db = () => new TenantDb(createRawDb(env), PRIMARY_TENANT_ID);
@@ -114,5 +115,56 @@ describe('behavior types', () => {
     expect((await svc.list(b)).some((r) => r.id === mine.id)).toBe(false);
     await expect(svc.update(b, mine.id, { points: -9 })).rejects.toThrow('unknown_type');
     await expect(svc.requireActive(b, mine.key)).rejects.toThrow('unknown_type');
+  });
+
+  it('copies points on create and only refreshes them when the type changes', async () => {
+    const d = db();
+    const s = await peopleSvc.createStudent(d, { name: uniq('P'), color: 'blue', classIds: [] });
+    const ty = await svc.create(d, { name: uniq('Pts'), points: -2, color: 'rose', active: true });
+    const rec = await assessSvc.createBehavior(d, {
+      studentId: s.id,
+      date: '2026-05-02',
+      type: ty.key,
+    });
+    expect(rec.points).toBe(-2);
+
+    // The points of the type change; the old record does not.
+    await svc.update(d, ty.id, { points: -5 });
+    const stored = (await assessSvc.listBehavior(d)).find((r) => r.id === rec.id);
+    expect(stored.points).toBe(-2);
+
+    // The web form resends every field, the type included.
+    const noted = await assessSvc.updateBehavior(d, rec.id, { type: ty.key, notes: 'x' });
+    expect(noted).toMatchObject({ points: -2, notes: 'x' });
+
+    expect((await assessSvc.updateBehavior(d, rec.id, { type: 'praise' })).points).toBe(0.5);
+    expect((await assessSvc.updateBehavior(d, rec.id, { type: ty.key })).points).toBe(-5);
+  });
+
+  it('refuses unknown and inactive types, but lets an old record keep one', async () => {
+    const d = db();
+    const s = await peopleSvc.createStudent(d, { name: uniq('I'), color: 'blue', classIds: [] });
+    const input = { studentId: s.id, date: '2026-05-02' };
+    await expect(assessSvc.createBehavior(d, { ...input, type: 'nope' })).rejects.toThrow(
+      'unknown_type',
+    );
+    const ty = await svc.create(d, { name: uniq('Off'), points: -1, color: 'blue', active: true });
+    const rec = await assessSvc.createBehavior(d, { ...input, type: ty.key });
+    await svc.update(d, ty.id, { active: false });
+    await expect(assessSvc.createBehavior(d, { ...input, type: ty.key })).rejects.toThrow(
+      'inactive_type',
+    );
+    const kept = await assessSvc.updateBehavior(d, rec.id, { type: ty.key, notes: 'ok' });
+    expect(kept.notes).toBe('ok');
+  });
+
+  it('reads a record without points as the built-in default', async () => {
+    const d = db();
+    const s = await peopleSvc.createStudent(d, { name: uniq('N'), color: 'blue', classIds: [] });
+    const id = crypto.randomUUID();
+    await d
+      .insert(behaviorRecords)
+      .values({ id, studentId: s.id, date: '2026-05-02', type: 'praise' });
+    expect((await assessSvc.listBehavior(d)).find((r) => r.id === id).points).toBe(0.5);
   });
 });

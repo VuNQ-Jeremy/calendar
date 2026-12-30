@@ -204,18 +204,6 @@ export const FeedbackInput = z.object({
 });
 export type FeedbackInput = z.infer<typeof FeedbackInput>;
 
-export const BehaviorType = z.enum([
-  'late',
-  'absent',
-  'missing_homework',
-  'missing_practice',
-  'no_review',
-  'disruptive',
-  'praise',
-  'other',
-]);
-export type BehaviorType = z.infer<typeof BehaviorType>;
-
 export const ScoreRecordInput = z.object({
   studentId: z.string().min(1),
   classId: z.string().nullish(),
@@ -372,7 +360,8 @@ export const BehaviorRecordInput = z.object({
   studentId: z.string().min(1),
   classId: z.string().nullish(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  type: BehaviorType,
+  /** A `behavior_types.key` of this school. The service checks it against the list. */
+  type: z.string().min(1).max(64),
   notes: z.string().max(2000).nullish(),
 });
 export type BehaviorRecordInput = z.infer<typeof BehaviorRecordInput>;

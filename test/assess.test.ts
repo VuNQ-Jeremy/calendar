@@ -18,8 +18,8 @@ import {
 } from '../src/lib/assess.js';
 import type { BehaviorRow, ScoreRow } from '../server/services/assessments.js';
 
-function beh(date: string, type: string): BehaviorRow {
-  return { id: `${date}-${type}`, studentId: 's1', classId: null, date, type, notes: null };
+function beh(date: string, type: string, points = type === 'praise' ? 0.5 : -1): BehaviorRow {
+  return { id: `${date}-${type}`, studentId: 's1', classId: null, date, type, points, notes: null };
 }
 
 function score(date: string, value: number): ScoreRow {

@@ -6,6 +6,7 @@ import * as practiceSvc from '../server/services/practice';
 import * as classesSvc from '../server/services/classes';
 import * as peopleSvc from '../server/services/people';
 import * as assessSvc from '../server/services/assessments';
+import * as behaviorTypesSvc from '../server/services/behavior-types';
 import { runPracticeFinalize } from '../server/services/practice-notify';
 
 /**
@@ -243,8 +244,26 @@ describe('practice — finalize', () => {
       (r) => r.studentId === b.id && r.type === 'missing_practice',
     );
     expect(beh).toHaveLength(1);
+    expect(beh[0].points).toBe(-1);
     // Idempotent
     expect(await practiceSvc.finalizeDay(d, cls.id, '2031-03-03')).toEqual([]);
+  });
+
+  it('stores the points the school configured for missing practice', async () => {
+    const d = db();
+    const { b, cls } = await fixture(d);
+    const mp = (await behaviorTypesSvc.list(d)).find((r) => r.key === 'missing_practice');
+    await behaviorTypesSvc.update(d, mp.id, { points: -2.5 });
+    await practiceSvc.createTask(d, taskInput(cls.id, '2031-03-03', 'T1'), null);
+    try {
+      await practiceSvc.finalizeDay(d, cls.id, '2031-03-03');
+      const beh = (await assessSvc.listBehavior(d)).filter(
+        (r) => r.studentId === b.id && r.type === 'missing_practice',
+      );
+      expect(beh.map((r) => r.points)).toEqual([-2.5]);
+    } finally {
+      await behaviorTypesSvc.update(d, mp.id, { points: -1 });
+    }
   });
 
   it('an approved excuse makes the miss excused with no behavior row; excusing after the fact undoes ×N', async () => {

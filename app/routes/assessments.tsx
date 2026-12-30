@@ -8,6 +8,7 @@ import { AssessmentsScreen } from '../../src/screens-assessments.jsx';
 import { tenantDbFor } from '../../server/db/index';
 import { cloudflareCtx } from '../../app/load-context';
 import { requireStaff } from '../../server/services/auth';
+import { isValidation } from '../../server/errors';
 import * as assessSvc from '../../server/services/assessments';
 import * as peopleSvc from '../../server/services/people';
 import * as classesSvc from '../../server/services/classes';
@@ -103,14 +104,24 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
   if (intent === 'create-behavior') {
     const parsed = BehaviorRecordInput.safeParse(raw);
     if (!parsed.success) return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
-    await assessSvc.createBehavior(db, parsed.data);
+    try {
+      await assessSvc.createBehavior(db, parsed.data);
+    } catch (e) {
+      if (isValidation(e)) return Response.json({ error: e.message }, { status: 400 });
+      throw e;
+    }
     return { ok: true };
   }
   if (intent === 'update-behavior') {
     if (!id) return Response.json({ error: 'missing id' }, { status: 400 });
     const parsed = parsePatch(BehaviorRecordInput, raw);
     if (!parsed.success) return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
-    await assessSvc.updateBehavior(db, id, parsed.data);
+    try {
+      await assessSvc.updateBehavior(db, id, parsed.data);
+    } catch (e) {
+      if (isValidation(e)) return Response.json({ error: e.message }, { status: 400 });
+      throw e;
+    }
     return { ok: true };
   }
   // create-remark upserts on (studentId, month), so a save from a screen that had not yet seen

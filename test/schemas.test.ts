@@ -8,6 +8,7 @@ import {
   StudentCreateInput,
   MaterialInput,
   AssessmentTypeInput,
+  BehaviorTypeInput,
   NotifPrefsInput,
   QuestionInput,
   QuestionInputBase,
@@ -307,5 +308,24 @@ describe('NewPassword', () => {
     expect(
       ChangePasswordInput.safeParse({ currentPassword: 'x', newPassword: 'short' }).success,
     ).toBe(false);
+  });
+});
+
+describe('BehaviorTypeInput points', () => {
+  const parse = (points: unknown) =>
+    BehaviorTypeInput.safeParse({ name: 'x', points, color: 'blue' }).success;
+
+  it('accepts -10 to 10 with one decimal, as a number or a string', () => {
+    for (const v of [-10, 10, 0.3, '-2.5']) expect(parse(v)).toBe(true);
+  });
+
+  it('refuses out of range, two decimals, blank and text', () => {
+    for (const v of [10.1, -10.1, 0.25, '', 'abc']) expect(parse(v)).toBe(false);
+  });
+
+  it('leaves active out of a patch that did not send it', () => {
+    const r = parsePatch(BehaviorTypeInput, { name: 'x' });
+    expect(r.success).toBe(true);
+    expect(r.data).not.toHaveProperty('active');
   });
 });
