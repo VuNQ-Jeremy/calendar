@@ -262,3 +262,12 @@ DELETE FROM practice_student_tasks;
 DELETE FROM practice_tasks;
 DELETE FROM practice_day_overrides;
 DELETE FROM practice_settings;
+
+-- Behavior types. The config spec creates, renames and re-points rows; put the school back to the
+-- eight built-ins so the assessments and rankings specs find the default names and points.
+DELETE FROM behavior_types WHERE tenant_id = 'tnt_mochi_0001';
+INSERT INTO behavior_types (id, tenant_id, key, name, points, color, active, sort_order)
+SELECT 'bt_' || json_extract(j.value, '$[0]'), 'tnt_mochi_0001',
+       json_extract(j.value, '$[0]'), NULL, json_extract(j.value, '$[1]'),
+       json_extract(j.value, '$[2]'), 1, j.key + 1
+FROM json_each('[["late",-1,"orange"],["absent",-1,"rose"],["missing_homework",-1,"violet"],["missing_practice",-1,"blue"],["no_review",-1,"orange"],["disruptive",-1,"cocoa"],["praise",0.5,"green"],["other",-1,"blue"]]') j;

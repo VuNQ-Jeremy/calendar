@@ -33,21 +33,83 @@ export const NEGATIVE_TYPES: BehaviorTypeId[] = [
   'other',
 ];
 
-/** tk = i18n key; color = a ColorId understood by `colorOf()` (web) / `theme.category` (mobile). */
-export const BEHAVIOR_META: Record<BehaviorTypeId, { tk: string; color: string }> = {
-  late: { tk: 'bh_late', color: 'orange' },
-  absent: { tk: 'bh_absent', color: 'rose' },
-  missing_homework: { tk: 'bh_missing_homework', color: 'violet' },
-  // Written only by the nightly practice finalize job (server/services/practice-notify.ts).
-  // 'blue' is shared with `other`: all six ColorIds were already spoken for and this is the
-  // least-loaded of them.
-  missing_practice: { tk: 'bh_missing_practice', color: 'blue' },
-  // Shares 'orange' with `late`, for the same reason; the two sit apart in the chart's stacking order.
-  no_review: { tk: 'bh_no_review', color: 'orange' },
-  disruptive: { tk: 'bh_disruptive', color: 'cocoa' },
-  praise: { tk: 'bh_praise', color: 'green' },
-  other: { tk: 'bh_other', color: 'blue' },
-};
+/**
+ * Built-in defaults: tk = i18n key; color = a ColorId understood by `colorOf()` (web) and
+ * `theme.category` (mobile); points = the starting ranking points. Each school's real list lives in
+ * `behavior_types`; this is its seed and the fallback when a row or a request is missing.
+ */
+export const BEHAVIOR_META: Record<BehaviorTypeId, { tk: string; color: string; points: number }> =
+  {
+    late: { tk: 'bh_late', color: 'orange', points: -1 },
+    absent: { tk: 'bh_absent', color: 'rose', points: -1 },
+    missing_homework: { tk: 'bh_missing_homework', color: 'violet', points: -1 },
+    // Written only by the nightly practice finalize job (server/services/practice.ts).
+    missing_practice: { tk: 'bh_missing_practice', color: 'blue', points: -1 },
+    no_review: { tk: 'bh_no_review', color: 'orange', points: -1 },
+    disruptive: { tk: 'bh_disruptive', color: 'cocoa', points: -1 },
+    praise: { tk: 'bh_praise', color: 'green', points: 0.5 },
+    other: { tk: 'bh_other', color: 'blue', points: -1 },
+  };
+
+/** Not deletable: the report slip and the practice job refer to these by key. */
+export const PROTECTED_BEHAVIOR_KEYS: readonly string[] = ['late', 'absent', 'missing_practice'];
+/** Not even deactivatable: the practice job writes it every night. */
+export const ALWAYS_ACTIVE_BEHAVIOR_KEYS: readonly string[] = ['missing_practice'];
+
+/** One row of a school's list, as much of it as any screen reads. */
+export interface BehaviorTypeLike {
+  /** What `behavior_records.type` stores. A slug for built-ins, a UUID for custom types. */
+  key: string;
+  /** Null for a built-in nobody renamed: show the translated default. */
+  name: string | null;
+  points: number;
+  color: string;
+  active: boolean;
+}
+
+export const DEFAULT_BEHAVIOR_TYPES: BehaviorTypeLike[] = BEHAVIOR_TYPES.map((key) => ({
+  key,
+  name: null,
+  points: BEHAVIOR_META[key].points,
+  color: BEHAVIOR_META[key].color,
+  active: true,
+}));
+
+const builtIn = (key: string) =>
+  Object.hasOwn(BEHAVIOR_META, key) ? BEHAVIOR_META[key as BehaviorTypeId] : undefined;
+
+/**
+ * The points a record counts for. The sign is the classification: below 0 a violation, above 0
+ * praise, 0 a note. Rows written before migration 0061 landed, and rows in a phone's old cache,
+ * carry none and read as the built-in default.
+ */
+export function behaviorPoints(r: { type: string; points?: number | null }): number {
+  return r.points ?? builtIn(r.type)?.points ?? 0;
+}
+
+/** Label and color for a type key, surviving a type that is missing from the list. */
+export function behaviorView(
+  types: BehaviorTypeLike[],
+  key: string,
+  t: (k: string) => string,
+): { label: string; color: string } {
+  const row = types.find((ty) => ty.key === key);
+  const base = builtIn(key);
+  return {
+    label: row?.name ?? t(base?.tk ?? 'bh_other'),
+    color: row?.color ?? base?.color ?? 'blue',
+  };
+}
+
+/** Keys with at least one incident, in the admin's order; keys no longer listed come last. */
+export function incidentTypeKeys(
+  types: BehaviorTypeLike[],
+  counts: Record<string, number>,
+): string[] {
+  const listed = types.map((ty) => ty.key);
+  const rest = Object.keys(counts).filter((k) => !listed.includes(k));
+  return [...listed, ...rest].filter((k) => counts[k] > 0);
+}
 
 /** The minimum a behaviour record must have for the bucketing below. */
 export interface BehaviorLike {

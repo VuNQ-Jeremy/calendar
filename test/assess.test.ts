@@ -11,6 +11,10 @@ import {
   scoreStats,
   scoreStatsByClass,
   scoresForTest,
+  DEFAULT_BEHAVIOR_TYPES,
+  behaviorPoints,
+  behaviorView,
+  incidentTypeKeys,
 } from '../src/lib/assess.js';
 import type { BehaviorRow, ScoreRow } from '../server/services/assessments.js';
 
@@ -253,6 +257,41 @@ describe('whole-class tests', () => {
     ).toEqual([
       { date: '2026-05-01', typeId: 'at1', average: 7.5 },
       { date: '2026-05-08', typeId: 'at1', average: 7 },
+    ]);
+  });
+});
+
+describe('behavior type helpers', () => {
+  const t = (k: string) => `<${k}>`;
+  const custom = { key: 'k1', name: 'Nói chuyện', points: -2, color: 'rose', active: true };
+
+  it('ships praise at +0.5 and every other built-in at -1', () => {
+    for (const ty of DEFAULT_BEHAVIOR_TYPES) expect(ty.points).toBe(ty.key === 'praise' ? 0.5 : -1);
+    expect(DEFAULT_BEHAVIOR_TYPES).toHaveLength(8);
+  });
+
+  it('reads stored points first, then the built-in default, then zero', () => {
+    expect(behaviorPoints({ type: 'late', points: -3 })).toBe(-3);
+    expect(behaviorPoints({ type: 'late', points: 0 })).toBe(0);
+    expect(behaviorPoints({ type: 'late', points: null })).toBe(-1);
+    expect(behaviorPoints({ type: 'praise' })).toBe(0.5);
+    expect(behaviorPoints({ type: 'gone' })).toBe(0);
+  });
+
+  it('labels by custom name, then translation, then "other"', () => {
+    const renamed = { ...DEFAULT_BEHAVIOR_TYPES[0], name: 'Trễ' };
+    expect(behaviorView([custom], 'k1', t)).toEqual({ label: 'Nói chuyện', color: 'rose' });
+    expect(behaviorView([renamed], 'late', t).label).toBe('Trễ');
+    expect(behaviorView([], 'late', t)).toEqual({ label: '<bh_late>', color: 'orange' });
+    expect(behaviorView([], 'gone', t).label).toBe('<bh_other>');
+  });
+
+  it('orders incident keys by the admin list, with unlisted ones last', () => {
+    const types = [custom, ...DEFAULT_BEHAVIOR_TYPES];
+    expect(incidentTypeKeys(types, { late: 1, gone: 2, k1: 1, absent: 0 })).toEqual([
+      'k1',
+      'late',
+      'gone',
     ]);
   });
 });

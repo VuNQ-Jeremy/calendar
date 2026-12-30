@@ -1,6 +1,7 @@
 import type { BatchItem } from 'drizzle-orm/batch';
 import type { Db } from '../db';
-import { assessmentTypes, classLevels, remarkCriteria } from '../db/schema';
+import { assessmentTypes, behaviorTypes, classLevels, remarkCriteria } from '../db/schema';
+import { DEFAULT_BEHAVIOR_TYPES } from '../../shared/logic/assess';
 
 /**
  * What a brand-new school starts with.
@@ -56,7 +57,10 @@ export const DEFAULT_CLASS_LEVELS = ['Cơ bản', 'Nâng cao'] as const;
 
 /** How many rows `seedTenantDefaults` inserts, so a test can assert the whole set at once. */
 export const DEFAULT_ROW_COUNT =
-  DEFAULT_ASSESSMENT_TYPES.length + DEFAULT_REMARK_CRITERIA.length + DEFAULT_CLASS_LEVELS.length;
+  DEFAULT_ASSESSMENT_TYPES.length +
+  DEFAULT_REMARK_CRITERIA.length +
+  DEFAULT_CLASS_LEVELS.length +
+  DEFAULT_BEHAVIOR_TYPES.length;
 
 /**
  * Batch items seeding one school's starter rows. Returned rather than executed so the caller
@@ -80,5 +84,13 @@ export function seedTenantDefaults(db: Db, tenantId: string): BatchItem<'sqlite'
     db.insert(assessmentTypes).values(rows(DEFAULT_ASSESSMENT_TYPES)),
     db.insert(remarkCriteria).values(rows(DEFAULT_REMARK_CRITERIA)),
     db.insert(classLevels).values(rows(DEFAULT_CLASS_LEVELS)),
+    db.insert(behaviorTypes).values(
+      DEFAULT_BEHAVIOR_TYPES.map((ty, i) => ({
+        ...ty,
+        id: crypto.randomUUID(),
+        tenantId,
+        sortOrder: i + 1,
+      })),
+    ),
   ];
 }

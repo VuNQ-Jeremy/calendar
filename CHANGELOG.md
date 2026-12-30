@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0402 — 2026-12-30
+Behavior types now live in a per-school list; nothing changes on screen yet
+
 ## v0.0401 — 2026-12-30
 Database groundwork for admin-managed behavior types
 

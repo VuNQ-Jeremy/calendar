@@ -307,6 +307,30 @@ export const AssessmentTypeReorder = z.object({
 });
 export type AssessmentTypeReorder = z.infer<typeof AssessmentTypeReorder>;
 
+/**
+ * Points arrive as a string from the web form. A blank must be refused, not coerced to 0, which is
+ * why this is not `z.coerce.number()`.
+ */
+const BehaviorPoints = z.union([z.number(), z.string().trim().min(1).transform(Number)]).pipe(
+  z
+    .number()
+    .min(-10)
+    .max(10)
+    .refine((n) => Math.abs(n * 10 - Math.round(n * 10)) < 1e-9, 'one_decimal'),
+);
+
+/** A school's behavior type. A blank name on a built-in type means "back to the default name". */
+export const BehaviorTypeInput = z.object({
+  name: z.string().trim().max(100).nullish(),
+  points: BehaviorPoints,
+  color: ColorId,
+  active: FormBool.default(true),
+});
+export type BehaviorTypeInput = z.infer<typeof BehaviorTypeInput>;
+
+export const BehaviorTypeReorder = z.object({ ids: z.array(z.string().min(1)).min(1) });
+export type BehaviorTypeReorder = z.infer<typeof BehaviorTypeReorder>;
+
 export const AttendanceStatus = z.enum(['present', 'absent', 'late', 'excused']);
 export type AttendanceStatus = z.infer<typeof AttendanceStatus>;
 

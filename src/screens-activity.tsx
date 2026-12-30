@@ -102,6 +102,7 @@ const ENTITY_TYPES = [
   'grade_level',
   'class_level',
   'assessment_type',
+  'behavior_type',
   'remark_criterion',
 ] as const;
 

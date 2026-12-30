@@ -244,6 +244,24 @@ export const assessmentTypes = sqliteTable(
   (t) => [unique().on(t.tenantId, t.name)],
 );
 
+/** What a behavior record can be, and what it costs in the rankings. Seeded per school. */
+export const behaviorTypes = sqliteTable(
+  'behavior_types',
+  {
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    name: text('name'),
+    points: real('points').notNull(),
+    color: text('color').notNull(),
+    active: integer('active', { mode: 'boolean' }).notNull().default(true),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (t) => [unique().on(t.tenantId, t.key), unique().on(t.tenantId, t.name)],
+);
+
 /** The rating rows on the monthly report — a managed enum like assessment_types. */
 export const remarkCriteria = sqliteTable(
   'remark_criteria',
@@ -573,6 +591,8 @@ export const behaviorRecords = sqliteTable(
     classId: text('class_id').references(() => classes.id, { onDelete: 'set null' }),
     date: text('date').notNull(),
     type: text('type').notNull(),
+    /** Copied from the type when logged. Null only for rows written before 0061 was live. */
+    points: real('points'),
     notes: text('notes'),
   },
   (t) => [

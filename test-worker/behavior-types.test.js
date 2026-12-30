@@ -1,0 +1,118 @@
+import { describe, it, expect } from 'vitest';
+import { env } from 'cloudflare:test';
+import { createRawDb } from '../server/db/internal';
+import { TenantDb, PRIMARY_TENANT_ID } from '../server/db/index';
+import { behaviorRecords, tenants } from '../server/db/schema';
+import * as peopleSvc from '../server/services/people';
+import * as svc from '../server/services/behavior-types';
+import { seedTenantDefaults } from '../server/services/tenant-defaults';
+
+const db = () => new TenantDb(createRawDb(env), PRIMARY_TENANT_ID);
+const uniq = (s) => `${s} ${crypto.randomUUID().slice(0, 8)}`;
+const byKey = async (d, key) => (await svc.list(d)).find((r) => r.key === key);
+
+async function logRaw(d, type) {
+  const s = await peopleSvc.createStudent(d, { name: uniq('BT'), color: 'blue', classIds: [] });
+  await d.insert(behaviorRecords).values({
+    id: crypto.randomUUID(),
+    studentId: s.id,
+    date: '2026-05-02',
+    type,
+    points: -1,
+  });
+}
+
+describe('behavior types', () => {
+  it('starts with the eight built-ins in order', async () => {
+    const keys = (await svc.list(db())).slice(0, 8).map((r) => r.key);
+    expect(keys).toEqual([
+      'late',
+      'absent',
+      'missing_homework',
+      'missing_practice',
+      'no_review',
+      'disruptive',
+      'praise',
+      'other',
+    ]);
+  });
+
+  it('creates, updates and deletes a custom type', async () => {
+    const d = db();
+    const name = uniq('Nói chuyện');
+    const row = await svc.create(d, { name, points: -2, color: 'rose', active: true });
+    expect(row).toMatchObject({ name, points: -2, color: 'rose', active: true });
+    expect((await svc.update(d, row.id, { points: 0.3 })).points).toBe(0.3);
+    await svc.remove(d, row.id);
+    expect(await byKey(d, row.key)).toBeUndefined();
+  });
+
+  it('refuses protected, used, unnamed and duplicate types', async () => {
+    const d = db();
+    for (const key of ['late', 'absent', 'missing_practice']) {
+      await expect(svc.remove(d, (await byKey(d, key)).id)).rejects.toThrow('protected');
+    }
+    const mp = await byKey(d, 'missing_practice');
+    await expect(svc.update(d, mp.id, { active: false })).rejects.toThrow('protected');
+
+    const used = await svc.create(d, {
+      name: uniq('Used'),
+      points: -1,
+      color: 'blue',
+      active: true,
+    });
+    await logRaw(d, used.key);
+    await expect(svc.remove(d, used.id)).rejects.toThrow('in_use');
+    expect((await svc.listWithUsage(d)).find((r) => r.id === used.id).used).toBe(true);
+
+    const base = { points: -1, color: 'blue', active: true };
+    await expect(svc.create(d, { ...base, name: '  ' })).rejects.toThrow('name_required');
+    await expect(svc.create(d, { ...base, name: used.name.toUpperCase() })).rejects.toThrow(
+      'duplicate',
+    );
+    // Untouched built-in names are taken in both languages.
+    await expect(svc.create(d, { ...base, name: 'đi muộn' })).rejects.toThrow('duplicate');
+    await expect(svc.create(d, { ...base, name: 'LATE' })).rejects.toThrow('duplicate');
+  });
+
+  it('renames a built-in and restores its default name on blank', async () => {
+    const d = db();
+    const row = await byKey(d, 'disruptive');
+    expect((await svc.update(d, row.id, { name: uniq('Ồn ào') })).name).toMatch(/^Ồn ào/);
+    expect((await svc.update(d, row.id, { name: '' })).name).toBeNull();
+  });
+
+  it('reorders', async () => {
+    const d = db();
+    const ids = (await svc.list(d)).map((r) => r.id);
+    await svc.reorder(d, ids.toReversed());
+    expect((await svc.list(d)).map((r) => r.id)).toEqual(ids.toReversed());
+    await svc.reorder(d, ids);
+  });
+
+  it('keeps schools apart, and a new school gets its own eight', async () => {
+    const raw = createRawDb(env);
+    const id = `tnt_bt_${crypto.randomUUID().slice(0, 8)}`;
+    await raw.insert(tenants).values({
+      id,
+      slug: id,
+      name: 'Other',
+      status: 'active',
+      verified: false,
+      createdAt: new Date().toISOString(),
+    });
+    await raw.batch(seedTenantDefaults(raw, id));
+    const b = new TenantDb(raw, id);
+    expect(await svc.list(b)).toHaveLength(8);
+
+    const mine = await svc.create(db(), {
+      name: uniq('A only'),
+      points: -1,
+      color: 'blue',
+      active: true,
+    });
+    expect((await svc.list(b)).some((r) => r.id === mine.id)).toBe(false);
+    await expect(svc.update(b, mine.id, { points: -9 })).rejects.toThrow('unknown_type');
+    await expect(svc.requireActive(b, mine.key)).rejects.toThrow('unknown_type');
+  });
+});
