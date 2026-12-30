@@ -239,6 +239,12 @@
       body[data-v='setup'] #map {
         grid-row: 1;
       }
+      /* The settings panel covers the left of the window, so the map gets the rest: the whole path shows. */
+      @media (min-width: 861px) {
+        body[data-v='setup'] #map {
+          margin-left: min(620px, 50vw);
+        }
+      }
     </style>
 
     <header id="top" hidden>
@@ -261,8 +267,8 @@
     <main id="map">
       <svg
         id="sv"
-        viewBox="-90 -72 1780 912"
-        preserveAspectRatio="xMaxYMid slice"
+        viewBox="-140 -112 1880 963"
+        preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label="Đường leo từ bãi biển, qua sa mạc và rừng mưa, lên đỉnh núi tuyết"
       >
@@ -1796,14 +1802,6 @@
           $('setup').hidden = v !== 'setup';
           $('top').hidden = $('dock').hidden = v === 'setup';
           $('end').hidden = v !== 'end';
-          $('sv').setAttribute(
-            'preserveAspectRatio',
-            v === 'setup'
-              ? innerWidth > 860
-                ? 'xMaxYMid slice'
-                : 'xMidYMid meet'
-              : 'xMidYMid meet',
-          );
           $('menu').open = false;
         };
         const toast = (t) => {
@@ -1897,10 +1895,7 @@
           need(cfg.units.filter((u) => loads[u] !== 'bad'));
           wordsUi();
           drawStops(cfg.len, plan());
-          const f =
-            innerWidth > 860
-              ? [0.31, 0.37, 0.43, 0.85, 0.93, 0.27]
-              : [0.1, 0.28, 0.4, 0.5, 0.7, 0.9];
+          const f = [0.1, 0.28, 0.4, 0.5, 0.7, 0.9];
           drawToks(
             (cfg.n > 1 ? ANI.slice(0, cfg.n) : [ANI[2]]).map((a, i) => ({ a: a[0], f: f[i] })),
             0,
@@ -2668,9 +2663,6 @@
             k.length === 1
           )
             A.ask(k);
-        });
-        addEventListener('resize', () => {
-          if (!S) view('setup');
         });
 
         let o = null;

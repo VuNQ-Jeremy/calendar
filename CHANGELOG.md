@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0418 — 2026-12-30
+Team climb: the setup screen shows the whole path from beach to summit, and the map is zoomed out a little more
+
 ## v0.0417 — 2026-12-30
 Team climb: the map is zoomed out a little so the summit flag and clouds are no longer cut off, and the Alt+hover dev inspector now works inside the game
 
