@@ -6,6 +6,9 @@ import { flashcardImagePath } from '../../shared/logic/flashcards';
 import { VOCAB_IMAGE_MAX_PAGE } from '../../shared/schemas';
 import type { VocabImageCandidate } from '../../shared/schemas';
 
+/** What a stock cell is drawn from. The credit is only a tooltip, so a pick may come without one. */
+type StockTile = Omit<VocabImageCandidate, 'credit'> & Partial<Pick<VocabImageCandidate, 'credit'>>;
+
 /**
  * A chosen picture for one word.
  *
@@ -16,7 +19,7 @@ import type { VocabImageCandidate } from '../../shared/schemas';
  * store it to have anything to show.
  */
 export type PickedImage =
-  | { kind: 'stock'; provider: VocabImageCandidate['provider']; id: string; thumbUrl: string }
+  | ({ kind: 'stock' } & StockTile)
   /** Already in our bucket: a freshly drawn illustration, or the picture a word was saved with. */
   | { kind: 'stored'; imageKey: string };
 
@@ -115,8 +118,7 @@ export function ImageStrip({
     onChange(await loadChoice(query, choice.page >= VOCAB_IMAGE_MAX_PAGE ? 1 : choice.page + 1));
   };
 
-  const isPicked = (c: VocabImageCandidate) =>
-    choice.picked?.kind === 'stock' && choice.picked.id === c.id;
+  const isPicked = (c: StockTile) => choice.picked?.kind === 'stock' && choice.picked.id === c.id;
 
   const cell: React.CSSProperties = grid
     ? // The column is fluid, so a grid tile takes the width it is given and keeps the strip's
@@ -149,9 +151,31 @@ export function ImageStrip({
   const storedPicked = choice.picked?.kind === 'stored' && choice.picked.imageKey === storedKey;
   // The stored tile takes one of the nine cells, so the batch beside it is trimmed by one rather
   // than spilling onto a fourth row.
-  const candidates = grid
-    ? choice.candidates.slice(0, CELLS - (storedKey ? 1 : 0))
-    : choice.candidates;
+  const room = grid ? CELLS - (storedKey ? 1 : 0) : choice.candidates.length;
+  const batch = choice.candidates.slice(0, room);
+  // A stock pick outlives the batch it came from: refresh after picking, or pick while the next
+  // batch is loading, and the picture that will be saved is no longer among the results. It keeps a
+  // cell of its own, so what is outlined always matches what is saved.
+  const pinned = choice.picked?.kind === 'stock' && !batch.some(isPicked) ? choice.picked : null;
+  const candidates = pinned && grid ? batch.slice(0, room - 1) : batch;
+
+  const stockTile = (c: StockTile) => (
+    <button
+      key={`${c.provider}:${c.id}`}
+      type="button"
+      title={c.credit || undefined}
+      aria-pressed={isPicked(c)}
+      onClick={() => onChange({ picked: isPicked(c) ? null : { kind: 'stock', ...c } })}
+      style={tile(isPicked(c))}
+    >
+      <img
+        src={c.thumbUrl}
+        alt=""
+        loading="lazy"
+        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+      />
+    </button>
+  );
 
   const tiles = (
     <>
@@ -175,23 +199,11 @@ export function ImageStrip({
         </button>
       )}
 
-      {candidates.map((c) => (
-        <button
-          key={`${c.provider}:${c.id}`}
-          type="button"
-          title={c.credit || undefined}
-          aria-pressed={isPicked(c)}
-          onClick={() => onChange({ picked: isPicked(c) ? null : { kind: 'stock', ...c } })}
-          style={tile(isPicked(c))}
-        >
-          <img
-            src={c.thumbUrl}
-            alt=""
-            loading="lazy"
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-          />
-        </button>
-      ))}
+      {/* First in the scrolling strip, where the end may be out of sight. Last in the grid, where
+          everything is visible and the other cells then stay put when the pick changes. */}
+      {pinned && !grid && stockTile(pinned)}
+      {candidates.map(stockTile)}
+      {pinned && grid && stockTile(pinned)}
     </>
   );
 
@@ -219,7 +231,7 @@ export function ImageStrip({
   );
 
   if (grid) {
-    const blanks = Math.max(0, CELLS - candidates.length - (storedKey ? 1 : 0));
+    const blanks = Math.max(0, room - candidates.length - (pinned ? 1 : 0));
     return (
       <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>

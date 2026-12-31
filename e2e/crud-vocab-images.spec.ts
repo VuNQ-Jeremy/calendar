@@ -324,6 +324,48 @@ test.describe('CRUD: vocabulary word pictures', () => {
     await deleteTopic(page, k, topic);
   });
 
+  test('word picture: a pick made while new pictures load stays outlined', async ({ page }) => {
+    // Hold page 2 until the pick is made, so the batch that lands never contained it.
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route('**/vocab-image-search', async (route) => {
+      if (/"page":2\b/.test(route.request().postData() ?? '')) await held;
+      await route.continue();
+    });
+
+    const { k, topic, slug, strip } = await wordDialogOnFreshTopic(page, 'bridge');
+    const outlined = strip.locator(`${TILE}[aria-pressed="true"]`);
+    const refresh = strip.getByRole('button', { name: 'Show different pictures' });
+
+    await refresh.click();
+    await expect(refresh).toBeDisabled();
+    const picked = strip.locator(TILE).first();
+    const src = (await picked.locator('img').getAttribute('src'))!;
+    const committed = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === '/vocab-image-commit' && r.ok(),
+      { timeout: 60_000 },
+    );
+    await picked.click();
+    const imageKey = (await (await committed).json()).data.imageKey as string;
+    release();
+    await expect(refresh).toBeEnabled({ timeout: 45_000 });
+
+    // ---- The new batch is in, and the pick is still there, outlined, within the nine cells ----
+    await expect(outlined).toHaveCount(1);
+    await expect(outlined.locator('img')).toHaveAttribute('src', src);
+    expect(await strip.locator(TILE).count()).toBeLessThanOrEqual(9);
+
+    // ---- And it is the picture the word is saved with ----
+    const post = k.posted(slug);
+    await k.submit().click();
+    await post;
+    await expect(
+      page.locator('.fc-wcard', { hasText: 'bridge' }).locator('img[src^="/flashcard-"]'),
+    ).toHaveAttribute('src', `/flashcard-images/${fileOf(imageKey)}`);
+
+    await deleteTopic(page, k, topic);
+  });
+
   test('word picture: running off the end of the results wraps back to the first page', async ({
     page,
   }) => {
