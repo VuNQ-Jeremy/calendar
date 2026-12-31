@@ -31,7 +31,9 @@ export {
   scoreStats,
   scoreStatsByClass,
   unitGroups,
-  scoresForUnit,
+  nextTestName,
+  scoresForTest,
+  TEST_KINDS,
   weekStart,
 } from '../../shared/logic/assess';
 
@@ -43,6 +45,8 @@ export type {
   ClassScoreSummary,
   ScoreBook,
   ScoreUnit,
+  ScoreTest,
+  ScoreTestKind,
   ScoreBandId,
   ScoreColorId,
   ScoreStats,

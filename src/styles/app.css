@@ -1569,6 +1569,58 @@ body {
 .assess-units small {
   font-size: var(--text-xs);
 }
+/* the unit's tests, by type: the same buttons on one line, wrapping when there are many */
+.assess-tests {
+  flex: none;
+  align-items: center;
+  max-height: none;
+  padding: var(--space-3) var(--space-4) 2px;
+}
+.assess-tests > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.assess-tests h3 {
+  margin: 0;
+  color: var(--text-body);
+  font-size: var(--text-sm);
+}
+.assess-tests button {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.assess-tests button > * {
+  display: inline;
+}
+.assess-units .assess-tests__add {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  border-style: dashed;
+}
+/* as on the hide button: pressed on the icon, a click from a score box would be lost */
+.assess-tests svg {
+  pointer-events: none;
+}
+.assess-averages th small {
+  display: block;
+  color: var(--text-muted);
+  font-weight: var(--fw-semibold);
+}
+.assess-class__table.assess-averages th:nth-child(5) {
+  width: auto;
+}
+.assess-averages .is-average {
+  background: var(--cream-100);
+}
+.assess-averages tbody th {
+  height: 44px;
+  color: var(--text-strong);
+  white-space: nowrap;
+}
 .assess-class__body {
   flex: 1;
   min-height: 0;

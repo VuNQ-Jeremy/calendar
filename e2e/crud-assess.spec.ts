@@ -104,7 +104,26 @@ test.describe('CRUD: assessments', () => {
     await expect(card(alpha)).toHaveAttribute('aria-pressed', 'true');
     await card(beta).click();
     await expect(card(beta)).toHaveAttribute('aria-pressed', 'true');
-    await expect(card(beta)).toContainText('0/3');
+    await expect(card(beta)).toContainText('No tests');
+
+    // Two vocabulary tests and a grammar one. The newest opens by itself and starts blank.
+    const picker = page.locator('.assess-tests');
+    const testTab = (kind: 'Vocabulary' | 'Grammar', name: string) =>
+      picker.getByRole('group', { name: kind }).getByRole('button', { name });
+    const addTest = async (kind: 'vocabulary' | 'grammar') => {
+      await picker.getByRole('button', { name: `Add ${kind} test` }).click();
+      const saved = k.posted('/assessments');
+      await k.dlg.getByRole('button', { name: 'Save', exact: true }).click();
+      await saved;
+      await expect(k.dlg).toHaveCount(0);
+    };
+    await addTest('vocabulary');
+    await addTest('grammar');
+    await addTest('vocabulary');
+    await expect(card(beta)).toContainText('3 tests');
+    const vocab2 = testTab('Vocabulary', 'Test 2');
+    await expect(vocab2).toHaveAttribute('aria-pressed', 'true');
+    await expect(vocab2).toContainText('0/3');
 
     // Enter walks down the list, whatever order the roster comes in; a decimal comma is a decimal.
     const boxes = page.locator('.assess-class__table [data-score]');
@@ -116,7 +135,7 @@ test.describe('CRUD: assessments', () => {
     // Out of 20 questions; the scores that follow start with the same count.
     const counts = page.locator('.assess-class__table [data-questions]');
     await counts.nth(0).fill('20');
-    await expect(card(beta)).toContainText('1/3');
+    await expect(vocab2).toContainText('1/3');
     await expect(savedRows).toHaveCount(1);
 
     // Out of range is flagged on its row and is not saved.
@@ -133,10 +152,10 @@ test.describe('CRUD: assessments', () => {
     });
     await expect(savedRows).toHaveCount(3);
 
-    // Saved for real: the class opens on the unit being marked, and the other unit is still blank.
+    // Saved for real: the class opens on the unit and test being marked.
     await openSheet();
     await expect(card(beta)).toHaveAttribute('aria-pressed', 'true');
-    await expect(card(beta)).toContainText('3/3');
+    await expect(vocab2).toContainText('3/3');
     await expect(boxes.nth(0)).toHaveValue('8.5');
     for (let i = 0; i < 3; i++) await expect(counts.nth(i)).toHaveValue('20');
 
@@ -145,17 +164,26 @@ test.describe('CRUD: assessments', () => {
     await page.getByRole('button', { name: 'Hide Mia Chen' }).click();
     await post;
     await expect(row('Mia Chen')).toHaveCount(0);
-    await expect(card(beta)).toContainText('2/2');
+    await expect(vocab2).toContainText('2/2');
     await openSheet();
     await expect(row('Mia Chen')).toHaveCount(0);
     post = k.posted('/assessments');
     await page.getByRole('button', { name: 'Show Mia Chen again' }).click();
     await post;
     await expect(row('Mia Chen')).toHaveCount(1);
-    await expect(card(beta)).toContainText('3/3');
-    await card(alpha).click();
+    await expect(vocab2).toContainText('3/3');
+    // The other tests are untouched, and the averages show all three.
+    await testTab('Grammar', 'Test 1').click();
     await expect(boxes.nth(0)).toHaveValue('');
-    await card(beta).click();
+    await boxes.nth(0).fill('6');
+    await expect(testTab('Grammar', 'Test 1')).toContainText('1/3');
+    await expect(savedRows).toHaveCount(1);
+    await boxes.nth(0).fill('');
+    await boxes.nth(1).focus();
+    await expect(testTab('Grammar', 'Test 1')).toContainText('0/3');
+    await picker.getByRole('button', { name: 'Unit average' }).click();
+    await expect(page.locator('.assess-averages')).toContainText('8.5');
+    await vocab2.click();
 
     // Reorder: with the arrows, then by dragging the last row to the top. Kept after a reload.
     const names = page.locator('.assess-class__name');
@@ -217,7 +245,21 @@ test.describe('CRUD: assessments', () => {
     // Rows already left may still be saving, so one to three of them can say it.
     await expect(page.getByText('Will be deleted').first()).toBeVisible();
     await boxes.nth(2).blur();
-    await expect(card(beta)).toContainText('0/3');
+    await expect(vocab2).toContainText('0/3');
+
+    // Rename the test, then delete it: only that one goes.
+    await page.getByRole('button', { name: 'Edit test' }).click();
+    await k.textIn('Test name').fill('E2E quiz');
+    post = k.posted('/assessments');
+    await k.dlg.getByRole('button', { name: 'Save', exact: true }).click();
+    await post;
+    await expect(testTab('Vocabulary', 'E2E quiz')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Edit test' }).click();
+    await k.dlg.getByRole('button', { name: 'Delete', exact: true }).click();
+    post = k.posted('/assessments');
+    await k.confirmDanger('Delete this test?').click();
+    await post;
+    await expect(card(beta)).toContainText('2 tests');
 
     // Clean up: the class, then the book and its units.
     await page.goto('/classes');

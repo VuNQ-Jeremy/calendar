@@ -1,7 +1,7 @@
 import React from 'react';
 import { useBlocker, useFetcher } from 'react-router';
 import { DS } from '../ds/index.js';
-import { MDatePicker, Modal, useConfirm } from '../ui.jsx';
+import { MDatePicker, MSelect, Modal, useConfirm } from '../ui.jsx';
 import { useLang } from '../lib/i18n.jsx';
 
 const { Button } = DS;
@@ -48,7 +48,8 @@ export function moveDown(e: React.KeyboardEvent<HTMLInputElement>) {
   next?.select();
 }
 
-export type SheetDraft = { id?: string; name: string; date: string };
+/** `kind` only where tests have a type: '' until one is picked. */
+export type SheetDraft = { id?: string; name: string; date: string; kind?: string };
 
 const COPY = {
   test: {
@@ -71,13 +72,15 @@ const COPY = {
 
 /**
  * Create, rename, re-date or delete a unit test or a mock exam. Posts `<kind>-create`, `-update` or
- * `-delete` and closes only once the server says yes.
+ * `-delete` and closes only once the server says yes, handing over the id of one just created.
  */
 export function SheetModal({
   action,
   kind,
   createFields,
   initial,
+  title,
+  kinds,
   onClose,
 }: {
   action: string;
@@ -85,17 +88,21 @@ export function SheetModal({
   /** What a new one belongs to, e.g. `{ classId, unitId }`. */
   createFields: Record<string, string>;
   initial: SheetDraft;
-  onClose: () => void;
+  /** In place of the usual title. */
+  title?: string;
+  /** The types to choose from when editing. */
+  kinds?: { value: string; label: string }[];
+  onClose: (createdId?: string) => void;
 }) {
   const { t } = useLang();
   const copy = COPY[kind];
-  const fetcher = useFetcher<{ ok?: boolean }>();
+  const fetcher = useFetcher<{ ok?: boolean; id?: string }>();
   const [d, setD] = React.useState(initial);
   const [confirm, confirmNode] = useConfirm();
   const busy = fetcher.state !== 'idle';
   const done = !busy && fetcher.data?.ok;
   React.useEffect(() => {
-    if (done) onClose();
+    if (done) onClose(fetcher.data?.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onClose is a fresh arrow every render
   }, [done]);
 
@@ -106,7 +113,11 @@ export function SheetModal({
     fetcher.submit(fd, { action, method: 'post' });
   };
   const save = () => {
-    const base = { name: d.name.trim(), date: d.date };
+    const base = {
+      name: d.name.trim(),
+      date: d.date,
+      ...(d.kind === undefined ? {} : { kind: d.kind }),
+    };
     if (d.id) send('update', { id: d.id, ...base });
     else send('create', { ...createFields, ...base });
   };
@@ -123,9 +134,9 @@ export function SheetModal({
   return (
     <Modal
       open
-      title={t(d.id ? copy.edit : copy.add)}
+      title={title ?? t(d.id ? copy.edit : copy.add)}
       width={440}
-      onClose={onClose}
+      onClose={() => onClose()}
       footer={
         <div className="m-row" style={{ justifyContent: 'space-between', width: '100%' }}>
           {d.id ? (
@@ -136,10 +147,14 @@ export function SheetModal({
             <span />
           )}
           <div className="m-row" style={{ gap: 8 }}>
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="secondary" onClick={() => onClose()}>
               {t('cancel')}
             </Button>
-            <Button variant="primary" onClick={save} disabled={busy || !d.name.trim() || !d.date}>
+            <Button
+              variant="primary"
+              onClick={save}
+              disabled={busy || !d.name.trim() || !d.date || d.kind === ''}
+            >
               {t('save')}
             </Button>
           </div>
@@ -147,6 +162,14 @@ export function SheetModal({
       }
     >
       <div className="m-stack">
+        {kinds && (
+          <MSelect
+            label={t('assess_test_kind')}
+            value={d.kind ?? ''}
+            onChange={(v) => setD((x) => ({ ...x, kind: v }))}
+            options={kinds}
+          />
+        )}
         <div className="mochi-field">
           <label className="mochi-field__label">{t(copy.name)}</label>
           <input

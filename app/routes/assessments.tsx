@@ -21,6 +21,7 @@ import {
   ScoreHiddenInput,
   ScoreOrderInput,
   ScoreRecordInput,
+  ScoreTestInput,
   BehaviorRecordInput,
   MonthlyRemarkInput,
   parsePatch,
@@ -45,6 +46,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     allUnits,
     hidden,
     orders,
+    tests,
   ] = await Promise.all([
     assessSvc.listScores(db),
     assessSvc.listBehavior(db),
@@ -58,6 +60,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     curriculaSvc.listUnits(db),
     assessSvc.listScoreHidden(db),
     assessSvc.listScoreOrders(db),
+    assessSvc.listScoreTests(db),
   ]);
   return {
     scores,
@@ -70,6 +73,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     behaviorTypes,
     hidden,
     orders,
+    tests,
     books: curricula.map((c) => ({
       id: c.id,
       name: c.name,
@@ -167,6 +171,32 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
     return { ok: true };
   }
 
+  if (intent === 'test-create' || intent === 'test-update' || intent === 'test-delete') {
+    if (intent !== 'test-create' && !id)
+      return Response.json({ error: 'missing id' }, { status: 400 });
+    const fields = Object.fromEntries(formData);
+    try {
+      if (intent === 'test-create') {
+        const parsed = ScoreTestInput.safeParse(fields);
+        if (!parsed.success)
+          return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
+        return { ok: true, id: await assessSvc.createScoreTest(db, parsed.data) };
+      }
+      if (intent === 'test-delete') {
+        await assessSvc.removeScoreTest(db, id!);
+        return { ok: true };
+      }
+      const parsed = ScoreTestInput.pick({ name: true, date: true, kind: true }).safeParse(fields);
+      if (!parsed.success)
+        return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
+      await assessSvc.updateScoreTest(db, id!, parsed.data);
+    } catch (err) {
+      if (err instanceof Response) return err;
+      throw err;
+    }
+    return { ok: true };
+  }
+
   const raw = preprocessRaw(Object.fromEntries(formData) as Record<string, unknown>);
 
   if (intent === 'create-score') {
@@ -236,8 +266,15 @@ export async function clientAction({ request, serverAction }: ClientActionFuncti
     // unmount the screen, taking a whole class of typed scores with it. The cache is left alone
     // for the same reason: dropping it makes the follow-up reload hit the same dead network and
     // throw. A Response is a redirect (signed out) and still has to go through.
-    // Hiding and moving a student happen on that same sheet.
-    const onSheet = ['save-class-scores', 'set-score-hidden', 'set-score-order'];
+    // Hiding and moving a student, and editing a test, happen on that same sheet.
+    const onSheet = [
+      'save-class-scores',
+      'set-score-hidden',
+      'set-score-order',
+      'test-create',
+      'test-update',
+      'test-delete',
+    ];
     if (onSheet.includes(String(intent)) && !(err instanceof Response)) {
       return { error: 'save failed' };
     }

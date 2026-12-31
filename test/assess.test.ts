@@ -13,7 +13,8 @@ import {
   scoreColorId,
   scoreStats,
   scoreStatsByClass,
-  scoresForUnit,
+  nextTestName,
+  scoresForTest,
   unitGroups,
   DEFAULT_BEHAVIOR_TYPES,
   behaviorPoints,
@@ -36,6 +37,7 @@ function score(date: string, value: number): ScoreRow {
     score: value,
     assessmentTypeId: null,
     unitId: null,
+    testId: null,
     questionCount: null,
     notes: null,
   };
@@ -275,24 +277,24 @@ describe('whole-class tests', () => {
     for (const s of ['0', '501', '2.5', '-3', 'ten']) expect(parseQuestionCount(s)).toBeUndefined();
   });
 
-  const rec = (studentId: string, date: string, value: number, unitId: string | null = null) => ({
+  const rec = (studentId: string, date: string, value: number, testId: string | null = null) => ({
     studentId,
     classId: 'c1',
     date,
     score: value,
-    assessmentTypeId: unitId ? null : 'at1',
-    unitId,
+    assessmentTypeId: testId ? null : 'at1',
+    unitId: testId ? 'u1' : null,
+    testId,
   });
 
-  it('matches one class and unit whatever the date, and the last duplicate wins', () => {
+  it('keeps the tests of one unit apart, and the last duplicate wins', () => {
     const rows = [
-      rec('s1', '2026-05-01', 5, 'u1'),
-      rec('s1', '2026-05-08', 6, 'u1'),
-      rec('s2', '2026-05-01', 9, 'u2'),
+      rec('s1', '2026-05-01', 5, 't1'),
+      rec('s1', '2026-05-08', 6, 't1'),
+      rec('s1', '2026-05-08', 10, 't2'),
       rec('s2', '2026-05-01', 9),
-      { ...rec('s3', '2026-05-01', 9, 'u1'), classId: 'c2' },
     ];
-    const found = scoresForUnit(rows, 'c1', 'u1');
+    const found = scoresForTest(rows, 't1');
     expect([...found.keys()]).toEqual(['s1']);
     expect(found.get('s1')?.score).toBe(6);
   });
@@ -307,21 +309,35 @@ describe('whole-class tests', () => {
       rec('s1', '2026-05-22', 10),
     ];
     expect(
-      classTestAverages(rows, 'c1', new Set(['s1', 's2']), { unitId: 'u1', date: '2026-05-15' }),
+      classTestAverages(rows, 'c1', new Set(['s1', 's2']), { testId: 't1', date: '2026-05-15' }),
     ).toEqual([
-      { date: '2026-05-01', typeId: 'at1', unitId: null, average: 7.5 },
-      { date: '2026-05-08', typeId: 'at1', unitId: null, average: 7 },
+      { date: '2026-05-01', typeId: 'at1', testId: null, average: 7.5 },
+      { date: '2026-05-08', typeId: 'at1', testId: null, average: 7 },
     ]);
   });
 
-  it('counts a unit scored over several days as one test, dated by its first score', () => {
-    const rows = [rec('s1', '2026-05-01', 6, 'u2'), rec('s2', '2026-05-20', 8, 'u2')];
-    expect(
-      classTestAverages(rows, 'c1', new Set(['s1', 's2']), { unitId: 'u1', date: '2026-05-15' }),
-    ).toEqual([{ date: '2026-05-01', typeId: null, unitId: 'u2', average: 7 }]);
+  it('names a new test with the first free number', () => {
+    const nth = (n: number) => `Test ${n}`;
+    expect(nextTestName([], nth)).toBe('Test 1');
+    expect(nextTestName(['Test 1', 'Midterm'], nth)).toBe('Test 3');
+    expect(nextTestName(['Test 2'], nth)).toBe('Test 3');
   });
 
-  it("offers the grade's active books, plus units the class already has scores in", () => {
+  it('gives each test of a unit its own average, dated by its first score', () => {
+    const rows = [
+      rec('s1', '2026-05-01', 6, 't2'),
+      rec('s2', '2026-05-20', 8, 't2'),
+      rec('s1', '2026-05-02', 10, 't3'),
+    ];
+    expect(
+      classTestAverages(rows, 'c1', new Set(['s1', 's2']), { testId: 't1', date: '2026-05-15' }),
+    ).toEqual([
+      { date: '2026-05-01', typeId: null, testId: 't2', average: 7 },
+      { date: '2026-05-02', typeId: null, testId: 't3', average: 10 },
+    ]);
+  });
+
+  it("offers the grade's active books, plus units the class already has tests in", () => {
     const books = [
       { id: 'b9', name: 'English 9', gradeLevelId: 'gl9', active: true },
       { id: 'old', name: 'Old 9', gradeLevelId: 'gl9', active: false },

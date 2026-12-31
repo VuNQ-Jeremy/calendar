@@ -328,14 +328,27 @@ export interface SheetScoreLike {
   score: number;
   assessmentTypeId: string | null;
   unitId: string | null;
+  testId: string | null;
 }
+
+export const TEST_KINDS = ['vocab', 'grammar'] as const;
+export type ScoreTestKind = (typeof TEST_KINDS)[number];
+/** A test of one unit in one class. A null kind is one nobody has picked a type for yet. */
+export type ScoreTest = {
+  id: string;
+  classId: string;
+  unitId: string;
+  kind: ScoreTestKind | null;
+  name: string;
+  date: string;
+};
 
 export type ScoreBook = { id: string; name: string; gradeLevelId: string | null; active: boolean };
 export type ScoreUnit = { id: string; bookId: string; unitNo: number; name: string };
 
 /**
  * The units a class can be scored on, book by book: every active book of the class's grade, plus any
- * unit the class already has scores in, so moving a class up a grade never hides last year's scores.
+ * unit the class already has tests in, so moving a class up a grade never hides last year's scores.
  * Books and units keep the order they arrive in; books with nothing to show are left out.
  */
 export function unitGroups<U extends ScoreUnit>(
@@ -358,39 +371,45 @@ export function unitGroups<U extends ScoreUnit>(
 }
 
 /**
- * Each student's record for one unit of a class. The last record wins when a student has two,
- * matching the order the service lists them in.
+ * Each student's record on one test. The last record wins when a student has two, matching the order
+ * the service lists them in.
  */
-export function scoresForUnit<T extends SheetScoreLike>(
+export function scoresForTest<T extends SheetScoreLike>(
   records: T[],
-  classId: string,
-  unitId: string,
+  testId: string,
 ): Map<string, T> {
   const out = new Map<string, T>();
   for (const r of records) {
-    if (r.classId === classId && r.unitId === unitId) out.set(r.studentId, r);
+    if (r.testId === testId) out.set(r.studentId, r);
   }
   return out;
+}
+
+/** The first "Test 1", "Test 2"… not taken yet, given how to write the nth. */
+export function nextTestName(taken: string[], nth: (n: number) => string): string {
+  let n = taken.length + 1;
+  while (taken.includes(nth(n))) n++;
+  return nth(n);
 }
 
 export type TestAverage = {
   date: string;
   typeId: string | null;
-  unitId: string | null;
+  testId: string | null;
   average: number;
 };
 
 /**
- * The class's average on each test before (and on the same day as) the unit on screen, oldest first,
- * leaving that unit itself out: the caller adds it from what is on screen, unsaved edits included.
- * A test is a unit, dated by its first score, or for a score with no unit, a (type, date).
+ * The class's average on each test before (and on the same day as) the one on screen, oldest first,
+ * leaving that one itself out: the caller adds it from what is on screen, unsaved edits included.
+ * A score that belongs to no test of the sheet is grouped by its (type, date) instead.
  * Only `studentIds` count, so every point describes the class as it is now.
  */
 export function classTestAverages(
   records: SheetScoreLike[],
   classId: string,
   studentIds: ReadonlySet<string>,
-  current: { unitId: string; date: string },
+  current: { testId: string; date: string },
 ): TestAverage[] {
   const tests = new Map<
     string,
@@ -398,11 +417,11 @@ export function classTestAverages(
   >();
   for (const r of records) {
     if (r.classId !== classId || !studentIds.has(r.studentId)) continue;
-    if (r.unitId === current.unitId) continue;
+    if (r.testId === current.testId) continue;
     const typeId = r.assessmentTypeId ?? null;
-    const unitId = r.unitId ?? null;
-    const key = unitId ? `unit|${unitId}` : `${r.date}|${typeId ?? ''}`;
-    const test = tests.get(key) ?? { date: r.date, typeId, unitId, byStudent: new Map() };
+    const testId = r.testId ?? null;
+    const key = testId ? `test|${testId}` : `${r.date}|${typeId ?? ''}`;
+    const test = tests.get(key) ?? { date: r.date, typeId, testId, byStudent: new Map() };
     if (r.date < test.date) test.date = r.date;
     test.byStudent.set(r.studentId, r.score);
     tests.set(key, test);

@@ -278,12 +278,13 @@ export const ScoreOrderInput = z.object({
 });
 export type ScoreOrderInput = z.infer<typeof ScoreOrderInput>;
 
-/** One unit scored for a whole class in a single save. A null score deletes that student's record. */
+/** A test on the class score sheet. The class and unit are fixed at creation. */
+export const ScoreTestInput = UnitTestInput.extend({ kind: z.enum(['vocab', 'grammar']) });
+export type ScoreTestInput = z.infer<typeof ScoreTestInput>;
+
+/** One test scored for a whole class in a single save. A null score deletes that student's record. */
 export const ClassScoresInput = z.object({
-  classId: z.string().min(1),
-  unitId: z.string().min(1),
-  /** The day a NEW score is filed under. A score that is only corrected keeps the day it has. */
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  testId: z.string().min(1),
   entries: z
     .array(
       z.object({

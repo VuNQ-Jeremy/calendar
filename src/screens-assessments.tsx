@@ -18,6 +18,7 @@ import {
   scoreColorId,
   scoreStats,
   type ScoreBook,
+  type ScoreTest,
   type ScoreUnit,
 } from './lib/assess.js';
 import { ClassScoring, useScoreSheet } from './assessments/class-scoring.jsx';
@@ -53,6 +54,7 @@ interface AssessLoaderData {
   units: ScoreUnit[];
   hidden: { classId: string; studentId: string }[];
   orders: { classId: string; studentIds: string[] }[];
+  tests: ScoreTest[];
   criteria: RemarkCriterionRow[];
 }
 
@@ -537,6 +539,7 @@ function AssessmentsScreen() {
     units,
     hidden,
     orders,
+    tests,
   } = useLoaderData() as AssessLoaderData;
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const { t, lang } = useLang();
@@ -554,7 +557,7 @@ function AssessmentsScreen() {
   const today = iso(schoolToday());
   const currentMonth = today.slice(0, 7);
   const reportMonth = monthFilter ?? currentMonth;
-  const sheet = useScoreSheet(scores, today);
+  const sheet = useScoreSheet(scores, tests);
   const order = useStudentOrder(orders);
   // The class sheet needs a real class, so with the filter on "All classes" it opens the first.
   const sheetClassId = classFilter === 'all' ? (classes[0]?.id ?? '') : classFilter;
@@ -638,11 +641,18 @@ function AssessmentsScreen() {
 
   const classById = (id: string | null) => classes.find((c) => c.id === id);
   const typeById = (id: string | null) => types.find((tp) => tp.id === id);
-  /** What a score was for: its unit, or its assessment type. */
+  /** What a score was for: its unit and test, or its assessment type. */
   const scoreName = (r: ScoreRow) => {
     const unit = r.unitId ? units.find((u) => u.id === r.unitId) : undefined;
+    const test = tests.find((x) => x.id === r.testId);
     return unit
-      ? `${t('vc_unit_badge', { n: unit.unitNo })} · ${unit.name}`
+      ? [
+          t('vc_unit_badge', { n: unit.unitNo }),
+          test?.kind && t(`us_${test.kind}`),
+          test?.name ?? unit.name,
+        ]
+          .filter(Boolean)
+          .join(' · ')
       : typeById(r.assessmentTypeId)?.name;
   };
   // An active class filter IS an explicit choice, so honour it. With no filter, default to no
@@ -893,6 +903,7 @@ function AssessmentsScreen() {
           types={types}
           books={books}
           units={units}
+          tests={tests}
           hidden={hidden}
           order={order}
           today={today}

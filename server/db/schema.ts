@@ -556,6 +556,32 @@ export const feedback = sqliteTable(
   ],
 );
 
+/** A vocabulary or grammar test on the whole-class score sheet; see migrations/0066. */
+export const scoreTests = sqliteTable(
+  'score_tests',
+  {
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id').notNull(),
+    classId: text('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    /** Takes only tests nobody was scored on: `scoreRecords.unitId` RESTRICTs the rest. */
+    unitId: text('unit_id')
+      .notNull()
+      .references(() => curriculumUnits.id, { onDelete: 'cascade' }),
+    /** NULL: made before tests had a type, and nobody has picked one yet. */
+    kind: text('kind', { enum: ['vocab', 'grammar'] }),
+    name: text('name').notNull(),
+    date: text('date').notNull(),
+    createdAt: text('created_at'),
+  },
+  (t) => [
+    index('idx_score_tests_class').on(t.classId, t.unitId),
+    index('idx_score_tests_unit').on(t.unitId),
+    index('idx_score_tests_tenant').on(t.tenantId),
+  ],
+);
+
 export const scoreRecords = sqliteTable(
   'score_records',
   {
@@ -572,6 +598,8 @@ export const scoreRecords = sqliteTable(
     }),
     /** Set by the whole-class sheet, which scores a unit; see migrations/0063. RESTRICT, as on unit_tests. */
     unitId: text('unit_id').references(() => curriculumUnits.id, { onDelete: 'restrict' }),
+    /** The test on that sheet it is a score of. Always set together with `unitId`. */
+    testId: text('test_id').references(() => scoreTests.id, { onDelete: 'set null' }),
     /** How many questions the score was out of; null when not recorded. Never changes the score. */
     questionCount: integer('question_count'),
     notes: text('notes'),
@@ -581,6 +609,7 @@ export const scoreRecords = sqliteTable(
     index('idx_score_records_class').on(t.classId),
     index('idx_score_records_type').on(t.assessmentTypeId),
     index('idx_score_records_unit').on(t.unitId),
+    index('idx_score_records_test').on(t.testId),
     index('idx_score_records_tenant_date').on(t.tenantId, t.date),
   ],
 );

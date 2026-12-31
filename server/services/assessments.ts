@@ -8,6 +8,7 @@ import {
   monthlyRemarks,
   scoreHiddenStudents,
   scoreSheetOrders,
+  scoreTests,
   students,
 } from '../db/schema';
 import type { TenantDb } from '../db/index';
@@ -16,10 +17,11 @@ import type {
   ScoreHiddenInput,
   ScoreOrderInput,
   ScoreRecordInput,
+  ScoreTestInput,
   BehaviorRecordInput,
   MonthlyRemarkInput,
 } from '../../shared/schemas';
-import { behaviorPoints } from '../../shared/logic/assess';
+import { behaviorPoints, type ScoreTest } from '../../shared/logic/assess';
 import { record, recordCreate, recordDelete } from './audit';
 import * as behaviorTypesSvc from './behavior-types';
 
@@ -40,6 +42,8 @@ export type ScoreRow = {
   assessmentTypeId: string | null;
   /** The unit it was scored for on the whole-class sheet; null for every other score. */
   unitId: string | null;
+  /** The test of that unit; null whenever `unitId` is. */
+  testId: string | null;
   /** How many questions the score was out of; null when not recorded. */
   questionCount: number | null;
   notes: string | null;
@@ -64,6 +68,7 @@ function mapScore(r: typeof scoreRecords.$inferSelect): ScoreRow {
     score: r.score,
     assessmentTypeId: r.assessmentTypeId,
     unitId: r.unitId,
+    testId: r.testId,
     questionCount: r.questionCount,
     notes: r.notes,
   };
@@ -153,29 +158,101 @@ export async function removeScore(db: TenantDb, id: string): Promise<void> {
   await db.delete(scoreRecords, eq(scoreRecords.id, id));
 }
 
+/** Every test on the score sheets, oldest first. */
+export async function listScoreTests(db: TenantDb): Promise<ScoreTest[]> {
+  return db.raw
+    .select({
+      id: scoreTests.id,
+      classId: scoreTests.classId,
+      unitId: scoreTests.unitId,
+      kind: scoreTests.kind,
+      name: scoreTests.name,
+      date: scoreTests.date,
+    })
+    .from(scoreTests)
+    .where(db.own(scoreTests))
+    .orderBy(asc(scoreTests.date), asc(scoreTests.createdAt), asc(scoreTests.id));
+}
+
+async function scoreTest(db: TenantDb, id: string) {
+  const rows = await db.raw
+    .select()
+    .from(scoreTests)
+    .where(db.own(scoreTests, eq(scoreTests.id, id)));
+  if (!rows[0]) throw Response.json({ error: 'not_found' }, { status: 404 });
+  return rows[0];
+}
+
+export async function createScoreTest(db: TenantDb, input: ScoreTestInput): Promise<string> {
+  const [cls, unit] = await db.batch([
+    db.raw
+      .select({ id: classes.id })
+      .from(classes)
+      .where(db.own(classes, eq(classes.id, input.classId))),
+    db.raw
+      .select({ id: curriculumUnits.id })
+      .from(curriculumUnits)
+      .where(db.pool(curriculumUnits, eq(curriculumUnits.id, input.unitId))),
+  ]);
+  if (!cls[0] || !unit[0]) throw Response.json({ error: 'not_found' }, { status: 404 });
+  const id = crypto.randomUUID();
+  await db.insert(scoreTests).values({ id, ...input, createdAt: new Date().toISOString() });
+  recordCreate('score_test', id, input);
+  return id;
+}
+
+/** Rename, retype or re-date a test. Its scores move to the new date with it. */
+export async function updateScoreTest(
+  db: TenantDb,
+  id: string,
+  input: Pick<ScoreTestInput, 'name' | 'date' | 'kind'>,
+): Promise<void> {
+  const before = await scoreTest(db, id);
+  const set = { name: input.name, date: input.date, kind: input.kind };
+  const ops: [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]] = [
+    db.update(scoreTests, set, eq(scoreTests.id, id)),
+  ];
+  if (input.date !== before.date)
+    ops.push(db.update(scoreRecords, { date: input.date }, eq(scoreRecords.testId, id)));
+  await db.batch(ops);
+  record({ action: 'update', entityType: 'score_test', entityId: id, before, after: set });
+}
+
+/** Delete a test and its scores. The scores go into the audit entry: this is the only copy. */
+export async function removeScoreTest(db: TenantDb, id: string): Promise<void> {
+  const before = await scoreTest(db, id);
+  const scores = await db.raw
+    .select()
+    .from(scoreRecords)
+    .where(db.own(scoreRecords, eq(scoreRecords.testId, id)));
+  await db.batch([
+    db.delete(scoreRecords, eq(scoreRecords.testId, id)),
+    db.delete(scoreTests, eq(scoreTests.id, id)),
+  ]);
+  record({
+    action: 'delete',
+    entityType: 'score_test',
+    entityId: id,
+    before: {
+      ...before,
+      scores: scores.map((s) => [s.studentId, s.score, s.questionCount, s.notes]),
+    },
+  });
+}
+
 /**
- * Save one unit's scores for many students of a class as a single atomic write.
+ * Save one test's scores for many students of a class as a single atomic write.
  *
  * Rows are matched against what is stored now, not against what the client last saw: a student
- * who already has a record for this unit gets it updated, so saving twice, or from two tabs,
+ * who already has a record for this test gets it updated, so saving twice, or from two tabs,
  * corrects the score instead of adding a second one.
  */
 export async function saveClassScores(db: TenantDb, input: ClassScoresInput): Promise<void> {
-  const unit = await db.raw
-    .select({ id: curriculumUnits.id })
-    .from(curriculumUnits)
-    .where(db.pool(curriculumUnits, eq(curriculumUnits.id, input.unitId)));
-  if (!unit[0]) throw Response.json({ error: 'unit_not_found' }, { status: 404 });
+  const test = await scoreTest(db, input.testId);
   const rows = await db.raw
     .select()
     .from(scoreRecords)
-    .where(
-      db.own(
-        scoreRecords,
-        eq(scoreRecords.classId, input.classId),
-        eq(scoreRecords.unitId, input.unitId),
-      ),
-    )
+    .where(db.own(scoreRecords, eq(scoreRecords.testId, test.id)))
     .orderBy(asc(scoreRecords.date));
   const existing = rows.map(mapScore);
 
@@ -222,10 +299,11 @@ export async function saveClassScores(db: TenantDb, input: ClassScoresInput): Pr
     const row: ScoreRow = {
       id: crypto.randomUUID(),
       studentId: e.studentId,
-      classId: input.classId,
-      date: input.date,
+      classId: test.classId,
+      date: test.date,
       assessmentTypeId: null,
-      unitId: input.unitId,
+      unitId: test.unitId,
+      testId: test.id,
       ...fields,
     };
     ops.push(db.insert(scoreRecords).values(row));

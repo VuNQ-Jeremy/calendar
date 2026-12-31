@@ -1,13 +1,14 @@
 /**
- * Scoring one unit for a whole class: pick the class, pick a unit card, then type down the column.
+ * Scoring one test for a whole class: pick the class, a unit card and a test, then type down the
+ * column.
  *
- * The cards are the units of the books taught in the class's grade. There is no date to pick: a new
- * score is filed under today, and correcting one later keeps the day it was first given. There is no
- * Save button either: typed scores save themselves.
+ * The cards are the units of the books taught in the class's grade. A unit has any number of tests,
+ * each either vocabulary or grammar, and a score is filed under its test's date. There is no Save
+ * button: typed scores save themselves.
  *
  * The typed-but-unsaved scores live in `useScoreSheet`, which the screen itself mounts, so moving
- * to another tab or to the one-student view and back does not lose them. They are kept per unit,
- * so switching class or unit mid-way keeps each unit's scores apart.
+ * to another tab or to the one-student view and back does not lose them. They are kept per test,
+ * so switching class, unit or test mid-way keeps each test's scores apart.
  */
 import React from 'react';
 import { Link, useBlocker, useFetcher, useFetchers, useSubmit } from 'react-router';
@@ -26,12 +27,18 @@ import {
   parseQuestionCount,
   scoreBandId,
   scoreColorId,
-  scoresForUnit,
+  nextTestName,
+  scoresForTest,
+  TEST_KINDS,
   unitGroups,
   type ScoreBandId,
   type ScoreBook,
+  type ScoreTest,
+  type ScoreTestKind,
   type ScoreUnit,
 } from '../lib/assess.js';
+import { AVERAGE_VIEW, TestPicker, UnitAverages } from './unit-tests.js';
+import { SheetModal, type SheetDraft as TestDraft } from '../components/score-sheet.js';
 import { useRowDrag, type useStudentOrder } from './student-order.js';
 import { parseScore } from '../../shared/logic/unit-scores.js';
 import type { ClassScoresInput } from '../../shared/schemas.js';
@@ -90,15 +97,18 @@ function readCell(cell: Cell, was: ScoreRow | undefined) {
 /**
  * The typed scores, saved on their own shortly after the typing stops.
  *
- * Saving lives here and not in the sheet, so what was typed for one unit still gets saved after the
- * teacher moves to another unit, class or view. One save runs at a time; the rest wait their turn.
+ * Saving lives here and not in the sheet, so what was typed for one test still gets saved after the
+ * teacher moves to another test, class or view. One save runs at a time; the rest wait their turn.
  */
-export function useScoreSheet(scores: ScoreRow[], today: string) {
+export function useScoreSheet(scores: ScoreRow[], tests: ScoreTest[]) {
   const { t } = useLang();
   const fetcher = useFetcher<{ ok?: boolean }>();
   const [confirm, confirmNode] = useConfirm();
   /** class id -> the unit picked for it. */
   const [units, setUnits] = React.useState<Record<string, string>>({});
+  /** unit key -> what is open under it: a test, or the averages. */
+  const [views, setViews] = React.useState<Record<string, string>>({});
+  /** test id -> what was typed for it. */
   const [drafts, setDrafts] = React.useState<Record<string, SheetDraft>>({});
   /** The row being typed in. */
   const [editing, setEditing] = React.useState<{ key: string; studentId: string } | null>(null);
@@ -120,7 +130,8 @@ export function useScoreSheet(scores: ScoreRow[], today: string) {
     if (!sent || fetcher.state !== 'idle' || fetcher.data === sent.reply) return;
     setSent(null);
     if (!fetcher.data?.ok) {
-      setSaveState('failed');
+      // Refused because the test was deleted meanwhile: nothing to try again.
+      setSaveState(tests.some((x) => x.id === sent.key) ? 'failed' : 'idle');
       return;
     }
     setSaveState('saved');
@@ -139,11 +150,12 @@ export function useScoreSheet(scores: ScoreRow[], today: string) {
   }, [sent, fetcher.state, fetcher.data]);
 
   const typed = Object.entries(drafts).flatMap(([key, cells]) => {
-    const [classId, unitId] = key.split('|') as [string, string];
-    const saved = scoresForUnit(scores, classId, unitId);
+    // Its test was deleted, here or by someone else: there is nothing left to save it to.
+    if (!tests.some((x) => x.id === key)) return [];
+    const saved = scoresForTest(scores, key);
     return Object.entries(cells).map(([studentId, cell]) => {
       const was = saved.get(studentId);
-      return { key, classId, unitId, studentId, cell, was, ...readCell(cell, was) };
+      return { key, studentId, cell, was, ...readCell(cell, was) };
     });
   });
   const dirty = sent !== null || typed.some((r) => r.changed || r.bad || r.orphan);
@@ -161,13 +173,11 @@ export function useScoreSheet(scores: ScoreRow[], today: string) {
 
   React.useEffect(() => {
     if (sent || saveState === 'failed' || !ready.length) return;
-    const { key, classId, unitId } = ready[0]!;
+    const { key } = ready[0]!;
     const rows = ready.filter((r) => r.key === key);
     const save = () => {
       const payload: ClassScoresInput = {
-        classId,
-        unitId,
-        date: today,
+        testId: key,
         entries: rows.map((r) => ({
           id: r.was?.id ?? null,
           studentId: r.studentId,
@@ -189,7 +199,7 @@ export function useScoreSheet(scores: ScoreRow[], today: string) {
     const timer = setTimeout(save, leaving ? 0 : SAVE_DELAY_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `ready` comes from these
-  }, [drafts, editing, scores, sent, saveState, leaving, today]);
+  }, [drafts, editing, scores, tests, sent, saveState, leaving]);
 
   // Rows that ended up as they are stored ("8,0" over 8) go back to showing the record. Not during a
   // save: "back to 8" typed while a 7 is on its way is a change once the 7 lands.
@@ -247,6 +257,10 @@ export function useScoreSheet(scores: ScoreRow[], today: string) {
     pickUnit(classId: string, unitId: string) {
       setUnits((all) => (all[classId] === unitId ? all : { ...all, [classId]: unitId }));
     },
+    views,
+    openView(unitKey: string, view: string) {
+      setViews((all) => (all[unitKey] === view ? all : { ...all, [unitKey]: view }));
+    },
     drafts,
     saveState,
     saving: sent !== null,
@@ -269,6 +283,7 @@ export function ClassScoring({
   types,
   books,
   units,
+  tests,
   hidden,
   order,
   today,
@@ -283,6 +298,8 @@ export function ClassScoring({
   types: AssessmentTypeRow[];
   books: ScoreBook[];
   units: ScoreUnit[];
+  /** Every class's tests, oldest first. */
+  tests: ScoreTest[];
   /** Who is left off which class's sheet. */
   hidden: { classId: string; studentId: string }[];
   order: ReturnType<typeof useStudentOrder>;
@@ -296,16 +313,16 @@ export function ClassScoring({
   const [leftOver, setLeftOver] = React.useState(0);
   const cls = classes.find((c) => c.id === classId);
   const groups = React.useMemo(
-    () => (cls ? unitGroups(cls, books, units, scores) : []),
-    [cls, books, units, scores],
+    () => (cls ? unitGroups(cls, books, units, tests) : []),
+    [cls, books, units, tests],
   );
   const offered = groups.flatMap((g) => g.units);
-  // The unit picked, or the one being marked: the last with scores, else the first of the book.
-  const scoredUnits = new Set(scores.filter((r) => r.classId === classId).map((r) => r.unitId));
+  // The unit picked, or the one being marked: the last with a test, else the first of the book.
+  const testedUnits = new Set(tests.filter((x) => x.classId === classId).map((x) => x.unitId));
   const unitId =
     (
       offered.find((u) => u.id === sheet.units[classId]) ??
-      offered.filter((u) => scoredUnits.has(u.id)).at(-1) ??
+      offered.filter((u) => testedUnits.has(u.id)).at(-1) ??
       offered[0]
     )?.id ?? '';
   // The list of cards scrolls when it is long, so bring the current one into view.
@@ -318,12 +335,24 @@ export function ClassScoring({
     if (top < box.scrollTop || top + card.offsetHeight > box.scrollTop + box.clientHeight)
       box.scrollTop = top - 8;
   }, [classId, unitId]);
-  const key = `${classId}|${unitId}`;
+  const unit = units.find((u) => u.id === unitId);
+  const unitKey = `${classId}|${unitId}`;
+  const testsOf = (id: string) => tests.filter((x) => x.classId === classId && x.unitId === id);
+  const unitTests = testsOf(unitId);
+  const averages = sheet.views[unitKey] === AVERAGE_VIEW && unitTests.length > 0;
+  // The test picked, else the newest.
+  const test = averages
+    ? undefined
+    : (unitTests.find((x) => x.id === sheet.views[unitKey]) ?? unitTests.at(-1));
+  const key = test?.id ?? '';
+  const [testModal, setTestModal] = React.useState<TestDraft | null>(null);
   const draft = sheet.drafts[key] ?? {};
-  const testName = (p: { typeId: string | null; unitId: string | null }) => {
-    if (!p.unitId) return types.find((tp) => tp.id === p.typeId)?.name ?? t('assess_type_none');
-    const u = units.find((x) => x.id === p.unitId);
-    return u ? `${t('vc_unit_badge', { n: u.unitNo })} · ${u.name}` : '';
+  const titleOf = (x: ScoreTest) => (x.kind ? `${t(`us_${x.kind}`)} · ${x.name}` : x.name);
+  const testName = (p: { typeId: string | null; testId: string | null }) => {
+    if (!p.testId) return types.find((tp) => tp.id === p.typeId)?.name ?? t('assess_type_none');
+    const x = tests.find((y) => y.id === p.testId);
+    const u = units.find((y) => y.id === x?.unitId);
+    return x && u ? `${t('vc_unit_badge', { n: u.unitNo })} · ${titleOf(x)}` : '';
   };
 
   const submit = useSubmit();
@@ -403,24 +432,26 @@ export function ClassScoring({
       row?.querySelector<HTMLElement>('[data-move]:not(:disabled)');
     button?.focus();
   }, [roster]);
-  const saved = React.useMemo(
-    () => scoresForUnit(scores, classId, unitId),
-    [scores, classId, unitId],
-  );
-  // When this unit was first scored. Not scored yet: today.
-  const date = [...saved.values()].reduce((d, r) => (r.date < d ? r.date : d), today);
-  // The student's most recent other score in this class up to this unit, whatever it was for.
+  const saved = React.useMemo(() => scoresForTest(scores, key), [scores, key]);
+  const date = test?.date ?? today;
+  // The student's score on the class's test before this one, in any unit. Only tests of the same type:
+  // a grammar score says little next to a vocabulary one.
+  const kind = test?.kind ?? null;
   const lastScore = React.useMemo(() => {
     const out = new Map<string, number>();
-    for (const r of scores) {
-      if (r.classId === classId && r.date <= date && r.unitId !== unitId)
-        out.set(r.studentId, r.score);
+    const same = tests.filter((x) => x.classId === classId && x.kind === kind);
+    for (const x of same.slice(
+      0,
+      same.findIndex((y) => y.id === key),
+    )) {
+      for (const [id, r] of scoresForTest(scores, x.id)) out.set(id, r.score);
     }
     return out;
-  }, [scores, classId, unitId, date]);
+  }, [scores, tests, classId, key, kind]);
   const past = React.useMemo(
-    () => classTestAverages(scores, classId, new Set(roster.map((s) => s.id)), { unitId, date }),
-    [scores, classId, roster, unitId, date],
+    () =>
+      classTestAverages(scores, classId, new Set(roster.map((s) => s.id)), { testId: key, date }),
+    [scores, classId, roster, key, date],
   );
 
   const savedCell = (studentId: string): Cell => {
@@ -446,8 +477,9 @@ export function ClassScoring({
 
   const put = (cells: Record<string, Partial<Cell>>) => {
     setLeftOver(0);
-    // Typing settles the unit, so scores arriving from elsewhere can't move the default underneath it.
+    // Typing settles the test, so one added elsewhere can't move the default underneath it.
     sheet.pickUnit(classId, unitId);
+    sheet.openView(unitKey, key);
     const next: Record<string, Cell> = {};
     for (const [id, patch] of Object.entries(cells)) {
       next[id] = { ...(draft[id] ?? savedCell(id)), ...patch, saved: false };
@@ -513,7 +545,7 @@ export function ClassScoring({
 
   const trend = [
     ...past,
-    ...(average == null ? [] : [{ date, typeId: null, unitId, average }]),
+    ...(average == null ? [] : [{ date, typeId: null, testId: key, average }]),
   ].slice(-TREND_TESTS);
 
   const status = (r: (typeof rows)[number]) => {
@@ -543,10 +575,16 @@ export function ClassScoring({
                   <h2>{book.name}</h2>
                   <div className="assess-units__grid">
                     {inBook.map((u) => {
-                      const by = scoresForUnit(scores, classId, u.id);
-                      const n = roster.filter((s) => by.has(s.id)).length;
+                      const n = testsOf(u.id).length;
                       const no = t('vc_unit_badge', { n: u.unitNo });
-                      const count = t('assess_unit_scored', { n, total: roster.length });
+                      const count = t(
+                        n === 0
+                          ? 'assess_unit_tests_none'
+                          : n === 1
+                            ? 'assess_unit_tests_one'
+                            : 'assess_unit_tests',
+                        { n },
+                      );
                       return (
                         <button
                           key={u.id}
@@ -593,8 +631,48 @@ export function ClassScoring({
         <>
           <div className="assess-class__body">
             <Card className="assess-class__sheet" style={{ padding: 0 }}>
+              <TestPicker
+                tests={unitTests}
+                scores={scores}
+                roster={roster}
+                open={averages ? AVERAGE_VIEW : key}
+                onOpen={(view) => {
+                  setLeftOver(0);
+                  sheet.openView(unitKey, view);
+                }}
+                onAdd={(newKind) =>
+                  setTestModal({
+                    name: nextTestName(
+                      unitTests.filter((x) => x.kind === newKind).map((x) => x.name),
+                      (n) => t('us_test_default', { n }),
+                    ),
+                    date: today,
+                    kind: newKind,
+                  })
+                }
+              />
               <div className="assess-class__head">
-                <h2>{testName({ typeId: null, unitId })}</h2>
+                <h2>{test ? titleOf(test) : averages ? t('us_average') : null}</h2>
+                <span>
+                  {unit && `${t('vc_unit_badge', { n: unit.unitNo })} · ${unit.name}`}
+                  {test && ` · ${formatDate(test.date)}`}
+                </span>
+                {test && (
+                  <Button
+                    variant={test.kind ? 'ghost' : 'secondary'}
+                    size="sm"
+                    onClick={() =>
+                      setTestModal({
+                        id: test.id,
+                        name: test.name,
+                        date: test.date,
+                        kind: test.kind ?? '',
+                      })
+                    }
+                  >
+                    {t(test.kind ? 'us_edit_test' : 'assess_choose_kind')}
+                  </Button>
+                )}
                 {message && (
                   <span role="status" className={tone}>
                     {message}
@@ -605,10 +683,14 @@ export function ClassScoring({
                     {t('m_retry')}
                   </Button>
                 )}
-                <span>
-                  <kbd>Enter</kbd> {t('assess_sheet_enter')}
-                </span>
-                <span>{t('assess_sheet_paste')}</span>
+                {test && (
+                  <>
+                    <span>
+                      <kbd>Enter</kbd> {t('assess_sheet_enter')}
+                    </span>
+                    <span>{t('assess_sheet_paste')}</span>
+                  </>
+                )}
               </div>
               {away.length > 0 && (
                 <div className="assess-class__hidden" role="group" aria-label={t('assess_hidden')}>
@@ -627,174 +709,208 @@ export function ClassScoring({
                   ))}
                 </div>
               )}
-              <div className="assess-class__scroll">
-                <table ref={tableRef} className="assess-class__table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('assess_student')}</th>
-                      <th scope="col">{t('assess_score')}</th>
-                      <th scope="col">{t('assess_questions')}</th>
-                      <th scope="col">{t('assess_last_score')}</th>
-                      <th scope="col">{t('assess_notes')}</th>
-                      <th scope="col">{t('assess_status')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r, i) => {
-                      const { student, cell } = r;
-                      const c = r.badScore
-                        ? colorOf('rose')
-                        : r.value === null
-                          ? null
-                          : colorOf(scoreColorId(r.value));
-                      const st = status(r);
-                      return (
-                        <tr
-                          key={student.id}
-                          className={drag.rowClass(i)}
-                          onFocus={() => sheet.setEditing({ key, studentId: student.id })}
-                          onBlur={() => sheet.setEditing(null)}
-                        >
-                          <th scope="row">
-                            <span className="assess-class__student">
-                              <span
-                                className="assess-class__grip"
-                                title={t('cfg_drag_reorder')}
-                                aria-hidden
-                                {...drag.gripProps(student.id)}
-                              >
-                                <MIcon name="grip" size={16} />
+              {!test && !averages && (
+                <Empty icon="clipboard" title={t('us_no_tests')} sub={t('assess_no_tests_sub')} />
+              )}
+              {averages && (
+                <div className="assess-class__scroll">
+                  <UnitAverages tests={unitTests} scores={scores} roster={roster} />
+                </div>
+              )}
+              {test && (
+                <div className="assess-class__scroll">
+                  <table ref={tableRef} className="assess-class__table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{t('assess_student')}</th>
+                        <th scope="col">{t('assess_score')}</th>
+                        <th scope="col">{t('assess_questions')}</th>
+                        <th scope="col">{t(kind ? `assess_last_${kind}` : 'assess_last_score')}</th>
+                        <th scope="col">{t('assess_notes')}</th>
+                        <th scope="col">{t('assess_status')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => {
+                        const { student, cell } = r;
+                        const c = r.badScore
+                          ? colorOf('rose')
+                          : r.value === null
+                            ? null
+                            : colorOf(scoreColorId(r.value));
+                        const st = status(r);
+                        return (
+                          <tr
+                            key={student.id}
+                            className={drag.rowClass(i)}
+                            onFocus={() => sheet.setEditing({ key, studentId: student.id })}
+                            onBlur={() => sheet.setEditing(null)}
+                          >
+                            <th scope="row">
+                              <span className="assess-class__student">
+                                <span
+                                  className="assess-class__grip"
+                                  title={t('cfg_drag_reorder')}
+                                  aria-hidden
+                                  {...drag.gripProps(student.id)}
+                                >
+                                  <MIcon name="grip" size={16} />
+                                </span>
+                                <Avatar name={student.name} color={student.color} size="sm" />
+                                <span className="assess-class__name">{student.name}</span>
+                                <IconButton
+                                  data-move="up"
+                                  label={t('assess_move_up', { name: student.name })}
+                                  size="sm"
+                                  disabled={i === 0}
+                                  onClick={() => step(i, 'up')}
+                                >
+                                  <MIcon name="chevronDown" size={15} />
+                                </IconButton>
+                                <IconButton
+                                  data-move="down"
+                                  label={t('assess_move_down', { name: student.name })}
+                                  size="sm"
+                                  disabled={i === rows.length - 1}
+                                  onClick={() => step(i, 'down')}
+                                >
+                                  <MIcon name="chevronDown" size={15} />
+                                </IconButton>
+                                <IconButton
+                                  label={t('assess_hide', { name: student.name })}
+                                  size="sm"
+                                  onClick={() => setHidden(student.id, true)}
+                                >
+                                  <MIcon name="eyeOff" size={15} />
+                                </IconButton>
                               </span>
-                              <Avatar name={student.name} color={student.color} size="sm" />
-                              <span className="assess-class__name">{student.name}</span>
-                              <IconButton
-                                data-move="up"
-                                label={t('assess_move_up', { name: student.name })}
-                                size="sm"
-                                disabled={i === 0}
-                                onClick={() => step(i, 'up')}
-                              >
-                                <MIcon name="chevronDown" size={15} />
-                              </IconButton>
-                              <IconButton
-                                data-move="down"
-                                label={t('assess_move_down', { name: student.name })}
-                                size="sm"
-                                disabled={i === rows.length - 1}
-                                onClick={() => step(i, 'down')}
-                              >
-                                <MIcon name="chevronDown" size={15} />
-                              </IconButton>
-                              <IconButton
-                                label={t('assess_hide', { name: student.name })}
-                                size="sm"
-                                onClick={() => setHidden(student.id, true)}
-                              >
-                                <MIcon name="eyeOff" size={15} />
-                              </IconButton>
-                            </span>
-                          </th>
-                          <td>
-                            <input
-                              data-score
-                              className="mochi-input assess-class__score"
-                              inputMode="decimal"
-                              autoComplete="off"
-                              aria-label={t('assess_score_for', { name: student.name })}
-                              aria-invalid={r.badScore}
-                              value={cell.score}
-                              style={
-                                c
-                                  ? { background: c.soft, color: c.ink, borderColor: c.base }
-                                  : undefined
-                              }
-                              onChange={(e) => put({ [student.id]: scorePatch(i, e.target.value) })}
-                              onPaste={(e) => onPaste(e, i, 'score')}
-                              onKeyDown={(e) => onMove(e, i, 'score')}
-                            />
-                          </td>
-                          <td>
-                            <input
-                              data-questions
-                              className="mochi-input assess-class__score"
-                              inputMode="numeric"
-                              autoComplete="off"
-                              aria-label={t('assess_questions_for', { name: student.name })}
-                              aria-invalid={r.badQuestions}
-                              value={cell.questions}
-                              onChange={(e) => put({ [student.id]: { questions: e.target.value } })}
-                              onPaste={(e) => onPaste(e, i, 'questions')}
-                              onKeyDown={(e) => onMove(e, i, 'questions')}
-                            />
-                          </td>
-                          <td>{lastScore.get(student.id) ?? '-'}</td>
-                          <td>
-                            <input
-                              className="mochi-input assess-class__note"
-                              aria-label={t('assess_note_for', { name: student.name })}
-                              placeholder={t('assess_note_ph')}
-                              maxLength={2000}
-                              value={cell.notes}
-                              onChange={(e) => put({ [student.id]: { notes: e.target.value } })}
-                            />
-                          </td>
-                          <td className={`assess-class__status ${st.tone}`}>{st.text}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            </th>
+                            <td>
+                              <input
+                                data-score
+                                className="mochi-input assess-class__score"
+                                inputMode="decimal"
+                                autoComplete="off"
+                                aria-label={t('assess_score_for', { name: student.name })}
+                                aria-invalid={r.badScore}
+                                value={cell.score}
+                                style={
+                                  c
+                                    ? { background: c.soft, color: c.ink, borderColor: c.base }
+                                    : undefined
+                                }
+                                onChange={(e) =>
+                                  put({ [student.id]: scorePatch(i, e.target.value) })
+                                }
+                                onPaste={(e) => onPaste(e, i, 'score')}
+                                onKeyDown={(e) => onMove(e, i, 'score')}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                data-questions
+                                className="mochi-input assess-class__score"
+                                inputMode="numeric"
+                                autoComplete="off"
+                                aria-label={t('assess_questions_for', { name: student.name })}
+                                aria-invalid={r.badQuestions}
+                                value={cell.questions}
+                                onChange={(e) =>
+                                  put({ [student.id]: { questions: e.target.value } })
+                                }
+                                onPaste={(e) => onPaste(e, i, 'questions')}
+                                onKeyDown={(e) => onMove(e, i, 'questions')}
+                              />
+                            </td>
+                            <td>{lastScore.get(student.id) ?? '-'}</td>
+                            <td>
+                              <input
+                                className="mochi-input assess-class__note"
+                                aria-label={t('assess_note_for', { name: student.name })}
+                                placeholder={t('assess_note_ph')}
+                                maxLength={2000}
+                                value={cell.notes}
+                                onChange={(e) => put({ [student.id]: { notes: e.target.value } })}
+                              />
+                            </td>
+                            <td className={`assess-class__status ${st.tone}`}>{st.text}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </Card>
 
-            <div className="assess-class__rail">
-              <Card style={{ padding: 16 }}>
-                <h2>{t('assess_spread')}</h2>
-                <p>{t('assess_spread_sub')}</p>
-                {SCORE_BANDS.map((b) => {
-                  const who = scored.filter((r) => scoreBandId(r.value) === b.id);
-                  return (
-                    <div
-                      key={b.id}
-                      className="assess-class__band"
-                      title={who.map((r) => r.student.name).join(', ')}
-                    >
-                      <span>{t(`assess_band_${b.id}`)}</span>
-                      <span className="assess-class__bar">
-                        <span
-                          style={{
-                            width: `${(who.length / rows.length) * 100}%`,
-                            background: BAND_COLOR[b.id],
-                          }}
-                        />
-                      </span>
-                      <strong>{who.length}</strong>
-                    </div>
-                  );
-                })}
-              </Card>
-              <Card style={{ padding: 16 }}>
-                <h2>{t('assess_class_avg')}</h2>
-                <p>{t('assess_class_avg_sub')}</p>
-                <ProgressLineChart
-                  points={trend.map((p) => ({
-                    x: p.date,
-                    y: p.average,
-                    label: testName(p),
-                  }))}
-                  width={290}
-                  height={200}
-                  color="var(--blue-500)"
-                  formatX={formatDate}
-                  ariaLabel={`${t('assess_class_avg')}: ${trend
-                    .map((p) => `${formatDate(p.date)} ${p.average}`)
-                    .join(', ')}`}
-                  emptyLabel={t('assess_no_scores')}
-                />
-              </Card>
-            </div>
+            {test && (
+              <div className="assess-class__rail">
+                <Card style={{ padding: 16 }}>
+                  <h2>{t('assess_spread')}</h2>
+                  <p>{t('assess_spread_sub')}</p>
+                  {SCORE_BANDS.map((b) => {
+                    const who = scored.filter((r) => scoreBandId(r.value) === b.id);
+                    return (
+                      <div
+                        key={b.id}
+                        className="assess-class__band"
+                        title={who.map((r) => r.student.name).join(', ')}
+                      >
+                        <span>{t(`assess_band_${b.id}`)}</span>
+                        <span className="assess-class__bar">
+                          <span
+                            style={{
+                              width: `${(who.length / rows.length) * 100}%`,
+                              background: BAND_COLOR[b.id],
+                            }}
+                          />
+                        </span>
+                        <strong>{who.length}</strong>
+                      </div>
+                    );
+                  })}
+                </Card>
+                <Card style={{ padding: 16 }}>
+                  <h2>{t('assess_class_avg')}</h2>
+                  <p>{t('assess_class_avg_sub')}</p>
+                  <ProgressLineChart
+                    points={trend.map((p) => ({
+                      x: p.date,
+                      y: p.average,
+                      label: testName(p),
+                    }))}
+                    width={290}
+                    height={200}
+                    color="var(--blue-500)"
+                    formatX={formatDate}
+                    ariaLabel={`${t('assess_class_avg')}: ${trend
+                      .map((p) => `${formatDate(p.date)} ${p.average}`)
+                      .join(', ')}`}
+                    emptyLabel={t('assess_no_scores')}
+                  />
+                </Card>
+              </div>
+            )}
           </div>
         </>
+      )}
+      {testModal && (
+        <SheetModal
+          action="/assessments"
+          kind="test"
+          createFields={{ classId, unitId }}
+          initial={testModal}
+          title={testModal.id ? undefined : t(`assess_add_${testModal.kind as ScoreTestKind}`)}
+          kinds={
+            testModal.id
+              ? TEST_KINDS.map((value) => ({ value, label: t(`us_${value}`) }))
+              : undefined
+          }
+          onClose={(createdId) => {
+            setTestModal(null);
+            if (createdId) sheet.openView(unitKey, createdId);
+          }}
+        />
       )}
     </div>
   );

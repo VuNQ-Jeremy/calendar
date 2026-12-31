@@ -544,7 +544,7 @@ export const STORIES: TourStory[] = [
       },
       {
         kind: 'check',
-        text: 'Scores tab → Whole class: pick the test student’s class, press a unit card (the units of that class’s grade), type a score and its number of questions on their row only, and watch its status turn to Saved by itself and Score spread and Class average update. Drag a student by the dots beside their name, or press the arrows, to change the order of the list. Press the crossed-out eye beside a student to hide them, then press their name above the list to bring them back',
+        text: 'Scores tab → Whole class: pick the test student’s class, press a unit card (the units of that class’s grade), press + beside Vocabulary to add a test, type a score and its number of questions on their row only, and watch its status turn to Saved by itself and Score spread and Class average update. Drag a student by the dots beside their name, or press the arrows, to change the order of the list. Press the crossed-out eye beside a student to hide them, then press their name above the list to bring them back. Press Unit average to see the unit’s tests side by side, then open the test again, press Edit test and Delete it',
       },
       {
         kind: 'check',
@@ -554,7 +554,7 @@ export const STORIES: TourStory[] = [
         kind: 'check',
         text: 'Monthly report tab → set the star ratings on the test student’s card and press Save report',
       },
-      { kind: 'check', text: 'Reload — all four entries persist' },
+      { kind: 'check', text: 'Reload — the entries you did not delete persist' },
       {
         kind: 'check',
         text: 'Open Unit scores in the menu and pick a class, a book and a unit. Add test, type a Vocabulary and a Grammar score for the test student only, and press Save scores. The unit average updates as you type; 7,5 and 7.5 both work, and 11 is refused. Then write that student a monthly comment on Assessments and press Print report: a month with unit scores prints by unit, in two columns or tall. Afterwards press the pencil on that test and Delete it.',
