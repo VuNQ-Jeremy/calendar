@@ -11,7 +11,15 @@ import { crudGuard, signInStaff, ui } from './crud-helpers';
 test.describe('CRUD: unit scores', () => {
   crudGuard();
 
-  test('test and scores: create, average, edit, guard, delete', async ({ page }) => {
+  test('the page is switched off: its old link opens Assessments', async ({ page }) => {
+    await signInStaff(page);
+    await page.goto('/unit-scores');
+    await expect(page).toHaveURL(/\/assessments$/);
+    await expect(page.locator('a[href="/unit-scores"]')).toHaveCount(0);
+  });
+
+  // Skipped while the page is switched off (see app/routes.ts). Run it again when the page returns.
+  test.skip('test and scores: create, average, edit, guard, delete', async ({ page }) => {
     const k = ui(page);
     const stamp = Date.now();
     const book = `E2E scores book ${stamp}`;

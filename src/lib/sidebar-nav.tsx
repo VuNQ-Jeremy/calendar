@@ -102,13 +102,6 @@ export const NAV: NavSection[] = [
         staffOnly: true,
       },
       {
-        id: 'unit-scores',
-        path: '/unit-scores',
-        tk: 'nav_unit_scores',
-        icon: 'list',
-        staffOnly: true,
-      },
-      {
         id: 'mock-exams',
         path: '/mock-exams',
         tk: 'nav_mock_exams',

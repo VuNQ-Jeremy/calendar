@@ -557,10 +557,6 @@ export const STORIES: TourStory[] = [
       { kind: 'check', text: 'Reload — the entries you did not delete persist' },
       {
         kind: 'check',
-        text: 'Open Unit scores in the menu and pick a class, a book and a unit. Add test, type a Vocabulary and a Grammar score for the test student only, and press Save scores. The unit average updates as you type; 7,5 and 7.5 both work, and 11 is refused. Then write that student a monthly comment on Assessments and press Print report: a month with unit scores prints by unit, in two columns or tall. Afterwards press the pencil on that test and Delete it.',
-      },
-      {
-        kind: 'check',
         text: 'Open Mock exams in the menu. Add mock exam, type a score and a comment for the test student only, press Save scores, then press Report on their row. Afterwards press the pencil beside the exam and Delete it.',
       },
       {

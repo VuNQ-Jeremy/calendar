@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0428 — 2026-12-31
+Unit scores page switched off for now: gone from the menu, old links open Assessments. Its scores are kept and still print on past monthly reports.
+
 ## v0.0427 — 2026-12-31
 Assessments: put a student's score in a test, move it to another test, or take it out.
 

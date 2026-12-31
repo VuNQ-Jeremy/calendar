@@ -515,8 +515,7 @@ const en_strings = {
   vu_err_exists: 'This book already has a unit with that number.',
   vu_err_save: 'Could not save the unit.',
   vu_deck_unit: 'Book and unit',
-  vu_err_has_scores:
-    'This unit has test scores, so it cannot be deleted. Delete them in Unit scores or Assessment first.',
+  vu_err_has_scores: 'This unit has test scores, so it cannot be deleted.',
   vu_err_delete: 'Could not delete the unit.',
   vc_err_has_scores: 'Units in this book have test scores, so it cannot be deleted.',
   vc_err_delete: 'Could not delete the curriculum.',
@@ -2912,8 +2911,7 @@ export const STRINGS = {
     vu_err_exists: 'Sách này đã có bài mang số đó.',
     vu_err_save: 'Không lưu được bài.',
     vu_deck_unit: 'Sách và bài',
-    vu_err_has_scores:
-      'Bài này đã có điểm kiểm tra nên không xoá được. Hãy xoá điểm ở trang Điểm theo bài hoặc trang Đánh giá trước.',
+    vu_err_has_scores: 'Bài này đã có điểm kiểm tra nên không xoá được.',
     vu_err_delete: 'Không xoá được bài.',
     vc_err_has_scores: 'Sách này có bài đã có điểm kiểm tra nên không xoá được.',
     vc_err_delete: 'Không xoá được chương trình.',

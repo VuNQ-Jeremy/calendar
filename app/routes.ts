@@ -190,8 +190,12 @@ export default [
   route('flashcards', 'routes/flashcards.legacy.tsx'),
   route('flashcards/:slug', 'routes/flashcards.legacy.$slug.tsx'),
 
+  // The Unit scores page is switched off for now: old links land on Assessments. Its page
+  // (routes/unit-scores.tsx) and data are kept. To bring it back, route that file inside the layout
+  // below in place of this line, and restore its item in src/lib/sidebar-nav.tsx.
+  route('unit-scores', 'routes/unit-scores.legacy.tsx'),
+
   layout('routes/_app.tsx', [
-    route('unit-scores', 'routes/unit-scores.tsx'),
     route('mock-exams', 'routes/mock-exams.tsx'),
     route('dashboard', 'routes/dashboard.tsx'),
     route('calendar', 'routes/calendar.tsx'),
