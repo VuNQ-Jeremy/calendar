@@ -107,6 +107,7 @@ DELETE FROM unit_test_scores;
 DELETE FROM unit_tests;
 DELETE FROM score_hidden_students;
 DELETE FROM score_sheet_orders;
+DELETE FROM score_tests;
 DELETE FROM class_curricula;
 DELETE FROM curriculum_units;
 DELETE FROM vocab_curricula;

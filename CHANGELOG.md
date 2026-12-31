@@ -6,6 +6,9 @@ One entry per push to `main`. Newest first. Add one with:
 Version is `v{major}.{build}`. `major` lives in `shared/version.json`; the build number is
 derived from the git commit count and is never stored.
 
+## v0.0425 — 2026-12-31
+Prepare storage for several vocabulary and grammar tests per unit on the score sheet.
+
 ## v0.0424 — 2026-12-31
 Vocabulary word pictures: the picture you picked stays visible and outlined after new pictures load.
 
