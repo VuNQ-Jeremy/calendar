@@ -211,6 +211,8 @@ export const ScoreRecordInput = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   score: z.coerce.number().min(0).max(10),
   assessmentTypeId: z.string().nullish(),
+  /** A test of the class score sheet. Its class and date then replace the ones given here. */
+  testId: z.string().nullish(),
   notes: z.string().max(2000).nullish(),
 });
 export type ScoreRecordInput = z.infer<typeof ScoreRecordInput>;

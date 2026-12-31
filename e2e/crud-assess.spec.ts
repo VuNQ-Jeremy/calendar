@@ -247,6 +247,26 @@ test.describe('CRUD: assessments', () => {
     await boxes.nth(2).blur();
     await expect(vocab2).toContainText('0/3');
 
+    // A score added for one student can be put in a test: it takes the test's class and shows here.
+    await page.getByRole('button', { name: 'One student' }).click();
+    await k.on(page).pickSel('Student', 'Mia Chen');
+    await page.getByRole('button', { name: 'Add score' }).click();
+    await k.dlg.locator('.m-dialog__body input[type="number"]').fill('5');
+    post = k.posted('/assessments');
+    await k.submit().click();
+    await post;
+    const loose = page.locator('.lrow').filter({ has: page.locator('.mchip', { hasText: /^5$/ }) });
+    await loose.first().getByRole('button', { name: 'Edit' }).click();
+    await k.dlg.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: /^Unit \d+ · Vocabulary · Test 2/ }).click();
+    await expect(k.dlg.getByText('The class and date come from the test.')).toBeVisible();
+    post = k.posted('/assessments');
+    await k.submit().click();
+    await post;
+    await openSheet();
+    await expect(vocab2).toContainText('1/3');
+    await expect(score('Mia Chen')).toHaveValue('5');
+
     // Rename the test, then delete it: only that one goes.
     await page.getByRole('button', { name: 'Edit test' }).click();
     await k.textIn('Test name').fill('E2E quiz');

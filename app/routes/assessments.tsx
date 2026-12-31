@@ -101,6 +101,7 @@ function preprocessRaw(raw: Record<string, unknown>) {
   const out = { ...raw };
   if (out.classId === '') delete out.classId;
   if (out.assessmentTypeId === '') out.assessmentTypeId = null;
+  if (out.testId === '') out.testId = null;
   if (out.notes === '') delete out.notes;
   if (out.comment === '') delete out.comment;
   return out;
@@ -202,14 +203,24 @@ async function actionImpl({ request, context }: ActionFunctionArgs) {
   if (intent === 'create-score') {
     const parsed = ScoreRecordInput.safeParse(raw);
     if (!parsed.success) return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
-    await assessSvc.createScore(db, parsed.data);
+    try {
+      await assessSvc.createScore(db, parsed.data);
+    } catch (err) {
+      if (err instanceof Response) return err;
+      throw err;
+    }
     return { ok: true };
   }
   if (intent === 'update-score') {
     if (!id) return Response.json({ error: 'missing id' }, { status: 400 });
     const parsed = parsePatch(ScoreRecordInput, raw);
     if (!parsed.success) return Response.json({ errors: parsed.error.flatten() }, { status: 400 });
-    await assessSvc.updateScore(db, id, parsed.data);
+    try {
+      await assessSvc.updateScore(db, id, parsed.data);
+    } catch (err) {
+      if (err instanceof Response) return err;
+      throw err;
+    }
     return { ok: true };
   }
   if (intent === 'create-behavior') {

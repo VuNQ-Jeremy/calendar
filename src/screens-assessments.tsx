@@ -71,6 +71,8 @@ type ScoreDraft = {
   score: number | '';
   classId: string;
   assessmentTypeId: string;
+  /** A test of the class sheet, which then decides the class and date; '' for none. */
+  testId: string;
   notes: string;
 };
 
@@ -574,12 +576,16 @@ function AssessmentsScreen() {
   const revalidator = useRevalidator();
   const typeRefused =
     fetcher.data?.error === 'inactive_type' || fetcher.data?.error === 'unknown_type';
+  // Likewise for a score whose test was deleted, or got a score for this student, since the page loaded.
+  const testRefused =
+    fetcher.data?.error === 'test_has_score' || fetcher.data?.error === 'not_found';
+  const refused = typeRefused || testRefused;
   const revalidatedFor = React.useRef<unknown>(null);
   React.useEffect(() => {
-    if (!typeRefused || fetcher.state !== 'idle' || revalidatedFor.current === fetcher.data) return;
+    if (!refused || fetcher.state !== 'idle' || revalidatedFor.current === fetcher.data) return;
     revalidatedFor.current = fetcher.data;
     void revalidator.revalidate();
-  }, [typeRefused, fetcher.state, fetcher.data, revalidator]);
+  }, [refused, fetcher.state, fetcher.data, revalidator]);
 
   /** Drop the last response, and with it the "Not saved" alert. A busy fetcher would be aborted. */
   const clearRefusal = () => {
@@ -641,19 +647,46 @@ function AssessmentsScreen() {
 
   const classById = (id: string | null) => classes.find((c) => c.id === id);
   const typeById = (id: string | null) => types.find((tp) => tp.id === id);
+  const testLabel = (unit: ScoreUnit, test: ScoreTest | undefined) =>
+    [
+      t('vc_unit_badge', { n: unit.unitNo }),
+      test?.kind && t(`us_${test.kind}`),
+      test?.name ?? unit.name,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   /** What a score was for: its unit and test, or its assessment type. */
   const scoreName = (r: ScoreRow) => {
     const unit = r.unitId ? units.find((u) => u.id === r.unitId) : undefined;
-    const test = tests.find((x) => x.id === r.testId);
     return unit
-      ? [
-          t('vc_unit_badge', { n: unit.unitNo }),
-          test?.kind && t(`us_${test.kind}`),
-          test?.name ?? unit.name,
-        ]
-          .filter(Boolean)
-          .join(' · ')
+      ? testLabel(
+          unit,
+          tests.find((x) => x.id === r.testId),
+        )
       : typeById(r.assessmentTypeId)?.name;
+  };
+  /** The tests a score can go in: those of the student's classes they have no other score on. */
+  const testOptions = (d: ScoreDraft) => {
+    const own = students.find((s) => s.id === d.studentId)?.classIds ?? [];
+    const taken = new Set(
+      scores.filter((r) => r.studentId === d.studentId && r.id !== d.id).map((r) => r.testId),
+    );
+    const open = tests.filter(
+      (x) =>
+        x.id === d.testId ||
+        ((own.includes(x.classId) || x.classId === d.classId) && !taken.has(x.id)),
+    );
+    const manyClasses = new Set(open.map((x) => x.classId)).size > 1;
+    return units.flatMap((unit) =>
+      open
+        .filter((x) => x.unitId === unit.id)
+        .map((x) => ({
+          value: x.id,
+          label: [testLabel(unit, x), fmtShort(x.date), manyClasses && classById(x.classId)?.name]
+            .filter(Boolean)
+            .join(' · '),
+        })),
+    );
   };
   // An active class filter IS an explicit choice, so honour it. With no filter, default to no
   // class rather than the student's first one — `ScoreRecordInput.classId` and
@@ -673,6 +706,7 @@ function AssessmentsScreen() {
       score: '',
       classId: defaultClassId(),
       assessmentTypeId: '',
+      testId: '',
       notes: '',
     });
 
@@ -699,6 +733,7 @@ function AssessmentsScreen() {
     fd.set('score', String(f.score));
     if (f.classId) fd.set('classId', f.classId);
     fd.set('assessmentTypeId', f.assessmentTypeId);
+    fd.set('testId', f.testId);
     if (f.notes) fd.set('notes', f.notes);
     fetcher.submit(fd, { action: '/assessments', method: 'post' });
     setScoreModal(null);
@@ -946,6 +981,11 @@ function AssessmentsScreen() {
             />
           </Card>
           <div className="m-stack assess-split__list">
+            {testRefused && (
+              <div role="alert" style={{ color: 'var(--danger)', fontWeight: 700 }}>
+                {t('assess_test_refused')}
+              </div>
+            )}
             {studentScores.length ? (
               studentScores.toReversed().map((r) => (
                 <div key={r.id} className="lrow">
@@ -994,6 +1034,7 @@ function AssessmentsScreen() {
                           score: r.score,
                           classId: r.classId ?? '',
                           assessmentTypeId: r.assessmentTypeId ?? '',
+                          testId: r.testId ?? '',
                           notes: r.notes ?? '',
                         })
                       }
@@ -1214,12 +1255,21 @@ function AssessmentsScreen() {
             </>
           }
         >
+          <MSelect
+            label={t('assess_test')}
+            hint={t(scoreModal.testId ? 'assess_test_hint' : 'assess_test_hint_none')}
+            value={scoreModal.testId}
+            onChange={(v) => setScoreModal((m) => (m ? { ...m, testId: v } : m))}
+            options={[{ value: '', label: t('assess_test_none') }, ...testOptions(scoreModal)]}
+          />
           <div className="m-grid cols-2" style={{ gap: 14 }}>
-            <MDatePicker
-              label={t('assess_date')}
-              value={scoreModal.date}
-              onChange={(v) => setScoreModal((m) => (m ? { ...m, date: v } : m))}
-            />
+            {!scoreModal.testId && (
+              <MDatePicker
+                label={t('assess_date')}
+                value={scoreModal.date}
+                onChange={(v) => setScoreModal((m) => (m ? { ...m, date: v } : m))}
+              />
+            )}
             <div className="mochi-field">
               <label className="mochi-field__label">{t('assess_score')}</label>
               <input
@@ -1237,28 +1287,30 @@ function AssessmentsScreen() {
               />
             </div>
           </div>
-          <div className="m-grid cols-2" style={{ gap: 14 }}>
-            <MSelect
-              label={t('class')}
-              value={scoreModal.classId}
-              onChange={(v) => setScoreModal((m) => (m ? { ...m, classId: v } : m))}
-              options={[
-                { value: '', label: t('assess_no_class') },
-                ...classes.map((c) => ({ value: c.id, label: c.name })),
-              ]}
-            />
-            <MSelect
-              label={t('assess_score_label')}
-              value={scoreModal.assessmentTypeId}
-              onChange={(v) => setScoreModal((m) => (m ? { ...m, assessmentTypeId: v } : m))}
-              options={[
-                { value: '', label: t('assess_type_none') },
-                ...types
-                  .filter((tp) => tp.active || tp.id === scoreModal.assessmentTypeId)
-                  .map((tp) => ({ value: tp.id, label: tp.name })),
-              ]}
-            />
-          </div>
+          {!scoreModal.testId && (
+            <div className="m-grid cols-2" style={{ gap: 14 }}>
+              <MSelect
+                label={t('class')}
+                value={scoreModal.classId}
+                onChange={(v) => setScoreModal((m) => (m ? { ...m, classId: v } : m))}
+                options={[
+                  { value: '', label: t('assess_no_class') },
+                  ...classes.map((c) => ({ value: c.id, label: c.name })),
+                ]}
+              />
+              <MSelect
+                label={t('assess_score_label')}
+                value={scoreModal.assessmentTypeId}
+                onChange={(v) => setScoreModal((m) => (m ? { ...m, assessmentTypeId: v } : m))}
+                options={[
+                  { value: '', label: t('assess_type_none') },
+                  ...types
+                    .filter((tp) => tp.active || tp.id === scoreModal.assessmentTypeId)
+                    .map((tp) => ({ value: tp.id, label: tp.name })),
+                ]}
+              />
+            </div>
+          )}
           <div className="mochi-field">
             <label className="mochi-field__label">{t('assess_notes')}</label>
             <textarea

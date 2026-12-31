@@ -95,6 +95,35 @@ export async function listScores(db: TenantDb): Promise<ScoreRow[]> {
   return rows.map(mapScore);
 }
 
+/**
+ * What a score takes from the test it belongs to. A test holds one score per student, so a second
+ * one is refused rather than left to hide the first.
+ */
+async function placeInTest(
+  db: TenantDb,
+  testId: string,
+  studentId: string,
+  scoreId?: string,
+): Promise<Partial<typeof scoreRecords.$inferInsert>> {
+  const test = await scoreTest(db, testId);
+  const taken = await db.raw
+    .select({ id: scoreRecords.id })
+    .from(scoreRecords)
+    .where(
+      db.own(scoreRecords, eq(scoreRecords.testId, testId), eq(scoreRecords.studentId, studentId)),
+    );
+  // A score that is already in the test may stay, even beside an old duplicate.
+  if (taken.length && !taken.some((r) => r.id === scoreId))
+    throw Response.json({ error: 'test_has_score' }, { status: 409 });
+  return {
+    testId,
+    unitId: test.unitId,
+    classId: test.classId,
+    date: test.date,
+    assessmentTypeId: null,
+  };
+}
+
 export async function createScore(db: TenantDb, input: ScoreRecordInput): Promise<ScoreRow> {
   const id = crypto.randomUUID();
   await db.insert(scoreRecords).values({
@@ -105,6 +134,7 @@ export async function createScore(db: TenantDb, input: ScoreRecordInput): Promis
     score: input.score,
     assessmentTypeId: input.assessmentTypeId ?? null,
     notes: input.notes ?? null,
+    ...(input.testId ? await placeInTest(db, input.testId, input.studentId) : {}),
   });
   const rows = await db.raw
     .select()
@@ -132,6 +162,14 @@ export async function updateScore(
   if (patch.score !== undefined) set.score = patch.score;
   if (patch.assessmentTypeId !== undefined) set.assessmentTypeId = patch.assessmentTypeId ?? null;
   if (patch.notes !== undefined) set.notes = patch.notes ?? null;
+  const testId = patch.testId === undefined ? before?.testId : patch.testId;
+  if (before && testId) {
+    Object.assign(set, await placeInTest(db, testId, patch.studentId ?? before.studentId, id));
+  } else if (before?.testId) {
+    // Taken out of its test, and so off the unit too. A unit score that never had a test keeps its unit.
+    set.testId = null;
+    set.unitId = null;
+  }
   if (Object.keys(set).length) {
     await db.update(scoreRecords, set, eq(scoreRecords.id, id));
   }

@@ -544,7 +544,7 @@ export const STORIES: TourStory[] = [
       },
       {
         kind: 'check',
-        text: 'Scores tab → Whole class: pick the test student’s class, press a unit card (the units of that class’s grade), press + beside Vocabulary to add a test, type a score and its number of questions on their row only, and watch its status turn to Saved by itself and Score spread and Class average update. Drag a student by the dots beside their name, or press the arrows, to change the order of the list. Press the crossed-out eye beside a student to hide them, then press their name above the list to bring them back. Press Unit average to see the unit’s tests side by side, then open the test again, press Edit test and Delete it',
+        text: 'Scores tab → Whole class: pick the test student’s class, press a unit card (the units of that class’s grade), press + beside Vocabulary to add a test, type a score and its number of questions on their row only, and watch its status turn to Saved by itself and Score spread and Class average update. Drag a student by the dots beside their name, or press the arrows, to change the order of the list. Press the crossed-out eye beside a student to hide them, then press their name above the list to bring them back. Press Unit average to see the unit’s tests side by side, then open the test again. In One student, press the pencil on that score and use Test to take it out of its test and put it back. Then, in Whole class, press Edit test and Delete it',
       },
       {
         kind: 'check',

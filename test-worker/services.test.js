@@ -16,6 +16,7 @@ import * as authSvc from '../server/services/auth';
 import * as peopleSvc from '../server/services/people';
 import * as invitesSvc from '../server/services/invites';
 import * as assessSvc from '../server/services/assessments';
+import * as curriculaSvc from '../server/services/vocab-curricula';
 import * as typesSvc from '../server/services/assessment-types';
 import * as attendanceSvc from '../server/services/attendance';
 import * as parentPortalSvc from '../server/services/parent-portal';
@@ -1168,32 +1169,40 @@ describe('assessments service', () => {
     expect(after.some((r) => r.id === rec.id)).toBe(false);
   });
 
-  it('saves a class test: creates, corrects without duplicating, and deletes', async () => {
-    const d = db();
-    const cls = await classesSvc.create(d, {
-      name: 'Sheet class',
-      color: 'blue',
-      studentIds: [],
-    });
+  /** A class with two students, and a unit of a book to test them on. */
+  async function sheetFixture(d) {
+    const cls = await classesSvc.create(d, { name: 'Sheet class', color: 'blue', studentIds: [] });
     const [a, b] = await Promise.all(
       ['Sheet A', 'Sheet B'].map((name) =>
         peopleSvc.createStudent(d, { name, color: 'blue', classIds: [cls.id] }),
       ),
     );
-    const save = (entries) =>
-      assessSvc.saveClassScores(d, {
-        classId: cls.id,
-        date: '2026-05-02',
-        assessmentTypeId: 'at2',
-        entries,
-      });
+    const opts = { isPlatformAdmin: false };
+    const name = `Sheet book ${crypto.randomUUID()}`;
+    const book = await curriculaSvc.create(d, { name, active: true }, opts);
+    const unitId = await curriculaSvc.createUnit(
+      d,
+      { curriculumId: book.id, unitNo: 1, name: 'One' },
+      opts,
+    );
+    const addTest = (kind, date) =>
+      assessSvc.createScoreTest(d, { classId: cls.id, unitId, kind, name: 'Test 1', date });
     const stored = async () => (await assessSvc.listScores(d)).filter((r) => r.classId === cls.id);
+    return { cls, a, b, unitId, addTest, stored };
+  }
+
+  it('saves a class test: creates, corrects without duplicating, and deletes', async () => {
+    const d = db();
+    const { a, b, unitId, addTest, stored } = await sheetFixture(d);
+    const testId = await addTest('vocab', '2026-05-02');
+    const save = (entries) => assessSvc.saveClassScores(d, { testId, entries });
 
     await save([
       { studentId: a.id, score: 8, notes: null },
       { studentId: b.id, score: 6, notes: 'late' },
     ]);
     expect(await stored()).toHaveLength(2);
+    expect((await stored())[0]).toMatchObject({ testId, unitId, date: '2026-05-02' });
 
     // No id: a second tab that never saw the first save. It must land on the same record.
     await save([{ studentId: a.id, score: 9, notes: null }]);
@@ -1203,6 +1212,54 @@ describe('assessments service', () => {
 
     await save([{ studentId: b.id, score: null, notes: null }]);
     expect((await stored()).map((r) => r.studentId)).toEqual([a.id]);
+
+    // Re-dating the test takes its scores along; deleting it deletes them.
+    await assessSvc.updateScoreTest(d, testId, { name: 'Quiz', kind: 'vocab', date: '2026-06-01' });
+    expect((await stored())[0].date).toBe('2026-06-01');
+    await assessSvc.removeScoreTest(d, testId);
+    expect(await stored()).toHaveLength(0);
+  });
+
+  it('attaches a score to a test, moves it, and takes it out', async () => {
+    const d = db();
+    const { cls, a, unitId, addTest, stored } = await sheetFixture(d);
+    const vocab = await addTest('vocab', '2026-05-02');
+    const grammar = await addTest('grammar', '2026-05-09');
+    const loose = await assessSvc.createScore(d, {
+      studentId: a.id,
+      date: '2026-04-01',
+      score: 7,
+      assessmentTypeId: 'at2',
+    });
+
+    // The test decides the class, unit and date, whatever else the form sent.
+    const patch = { testId: vocab, date: '2026-04-01', classId: null, score: 7.5 };
+    expect(await assessSvc.updateScore(d, loose.id, patch)).toMatchObject({
+      testId: vocab,
+      unitId,
+      classId: cls.id,
+      date: '2026-05-02',
+      assessmentTypeId: null,
+      score: 7.5,
+    });
+
+    // One score per student and test, whichever way the second one arrives.
+    const second = { studentId: a.id, date: '2026-04-01', score: 5 };
+    const taken = { status: 409 };
+    await expect(assessSvc.createScore(d, { ...second, testId: vocab })).rejects.toMatchObject(
+      taken,
+    );
+    const other = await assessSvc.createScore(d, { ...second, testId: grammar });
+    await expect(assessSvc.updateScore(d, other.id, { testId: vocab })).rejects.toMatchObject(
+      taken,
+    );
+    expect(await stored()).toHaveLength(2);
+
+    // Editing without touching the test leaves it there; null takes it out, unit and all.
+    expect(await assessSvc.updateScore(d, loose.id, { score: 8 })).toMatchObject({ testId: vocab });
+    expect(
+      await assessSvc.updateScore(d, loose.id, { testId: null, date: '2026-04-03' }),
+    ).toMatchObject({ testId: null, unitId: null, date: '2026-04-03' });
   });
 
   it('creates, lists, updates, and removes a behavior record', async () => {
